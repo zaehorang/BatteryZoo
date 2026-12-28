@@ -5,11 +5,11 @@ import ServiceManagement
 let script = Bundle.main.path(forResource: "keep-awake", ofType: "sh")!
 let activeFile = NSHomeDirectory() + "/.local/state/keep-awake/active"  // "초 배터리하한 켠시각(epoch)"
 
-nonisolated func run(_ command: String) -> (code: Int32, output: String) {
+nonisolated func run(_ arguments: [String]) -> (code: Int32, output: String) {
     let process = Process()
     let pipe = Pipe()
     process.executableURL = URL(fileURLWithPath: "/bin/bash")
-    process.arguments = [script, command]
+    process.arguments = [script] + arguments
     process.standardOutput = pipe
     process.standardError = pipe
     do { try process.run() } catch { return (-1, error.localizedDescription) }
@@ -73,7 +73,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc func refresh() {
         guard !busy, let menu = item.menu else { return }
-        let line = run("status").output.split(separator: "\n").first.map(String.init) ?? "상태를 읽지 못했습니다."
+        let lines = run(["status"]).output.split(separator: "\n").map(String.init)
+        let line = lines.first ?? "상태를 읽지 못했습니다."
+        let untilDone = lines.first { $0.hasPrefix("작업이 끝나면 끄기: ") }
         let on = line.hasPrefix("켜짐"), off = line.hasPrefix("꺼짐")
         let title = on ? "켜짐" + (elapsed().map { " · 켠 지 \($0)" } ?? "") : off ? "꺼짐" : "확인 필요"
         let label = "잠자기 방지 \(title)"
@@ -89,9 +91,17 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add(title, nil)
         let detail = on || off ? String(line.drop { $0 != ":" }.dropFirst(2)) : line
         for sentence in detail.components(separatedBy: ". ") { add(sentence, nil) }
+        if let untilDone { add(String(untilDone.drop { $0 != ":" }.dropFirst(2)), nil) }
         menu.addItem(.separator())
-        if !on { add("켜기", #selector(turnOn)) }
+        if !on {
+            add("켜기", #selector(turnOn))
+            add("Claude·Codex 작업이 끝날 때까지 켜기", #selector(turnOnUntilDone))
+        }
         if !off { add("끄기", #selector(turnOff)) }
+        if on {
+            let entry = add("Claude·Codex 작업이 끝나면 끄기", #selector(toggleUntilDone))
+            entry.state = untilDone == nil ? .off : .on
+        }
         menu.addItem(.separator())
         animalItem.isEnabled = true
         menu.addItem(animalItem)
@@ -129,8 +139,10 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         setIcon(animal.blazing(dark: menuBarIsDark), button.toolTip ?? "", blazing: true)
     }
 
-    @objc func turnOn() { change("on") }
-    @objc func turnOff() { change("off") }
+    @objc func turnOn() { change(["on"]) }
+    @objc func turnOnUntilDone() { change(["on", "--until-done"]) }
+    @objc func turnOff() { change(["off"]) }
+    @objc func toggleUntilDone(_ entry: NSMenuItem) { change(entry.state == .on ? ["until-done", "off"] : ["until-done"]) }
     @objc func quit() { NSApp.terminate(nil) }
 
     @objc func toggleLogin() {
@@ -145,14 +157,14 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
                            "잠자기 방지를 끄고, 암호 없이 켜고 끄는 허용과 자동 실행을 없앱니다. 관리자 암호가 필요합니다. 끝나면 앱을 휴지통에 버리면 됩니다.",
                            confirm: "지우고 종료") else { return }
         Task {
-            let result = await perform("uninstall")
+            let result = await perform(["uninstall"])
             guard result.code == 0 else { alert("설정을 지우지 못했습니다", result.output); return }
             if SMAppService.mainApp.status == .enabled { try? await SMAppService.mainApp.unregister() }
             NSApp.terminate(nil)
         }
     }
 
-    func change(_ command: String) {
+    func change(_ command: [String]) {
         guard !busy else { return }
         Task {
             var result = await perform(command)
@@ -160,16 +172,17 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 guard alert("처음 한 번 관리자 암호가 필요합니다",
                             "맥을 덮어도 깨어 있게 하는 설정(pmset disablesleep)만 앞으로 암호 없이 켜고 끄도록 허용합니다. 이 앱은 암호를 보거나 저장하지 않습니다.",
                             confirm: "계속") else { return }
-                result = await perform("setup")
+                result = await perform(["setup"])
                 if result.code == 0 { result = await perform(command) }
             }
             if result.code != 0 {
-                alert(command == "on" ? "잠자기 방지를 켜지 못했습니다" : "잠자기 방지를 끄지 못했습니다", result.output)
+                let title = ["on": "잠자기 방지를 켜지 못했습니다", "off": "잠자기 방지를 끄지 못했습니다"][command[0]]
+                alert(title ?? "작업이 끝나면 끄기를 바꾸지 못했습니다", result.output)
             }
         }
     }
 
-    func perform(_ command: String) async -> (code: Int32, output: String) {
+    func perform(_ command: [String]) async -> (code: Int32, output: String) {
         busy = true
         setIcon(symbol("hourglass"), "바꾸는 중")
         item.menu?.items.forEach { $0.isEnabled = false }

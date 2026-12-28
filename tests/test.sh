@@ -23,7 +23,7 @@ shift; "$@"
 M
 cat > "$T/bin/launchctl" <<'M'
 #!/bin/bash
-case "$1" in print) [ -f "$T/loaded" ] ;; bootstrap) touch "$T/loaded" ;; bootout) rm -f "$T/loaded" ;; esac
+case "$1" in print) cat "$T/loaded" 2>/dev/null ;; bootstrap) cp "$3" "$T/loaded" ;; bootout) rm -f "$T/loaded" ;; esac
 M
 cat > "$T/bin/osascript" <<'M'
 #!/bin/bash
@@ -34,14 +34,16 @@ cat > "$T/bin/ioreg" <<'M'
 echo "\"AppleClamshellState\" = $(cat "$T/lid")"; echo '"AppleClamshellCausesSleep" = Yes'
 M
 printf '#!/bin/bash\n' > "$T/bin/sleep"
+printf '#!/bin/bash\ncat "$T/procs/$4" 2>/dev/null\n' > "$T/bin/ps"
+printf '#!/bin/bash\ncat "$T/open" 2>/dev/null\n' > "$T/bin/lsof"
 chmod +x "$T/bin"/*
-sed -E "s#(/usr/bin|/usr/sbin|/bin)/(pmset|sudo|launchctl|osascript|ioreg|sleep)#$T/bin/\2#g" "$SRC" > "$S"
-if sed "s#$T/bin/##g" "$S" | grep -qE '(/usr/s?bin|/bin)/(pmset|sudo|launchctl|osascript)'; then echo "가짜로 바꾸지 못한 명령이 있습니다."; exit 1; fi
+sed -E "s#(/usr/bin|/usr/sbin|/bin)/(pmset|sudo|launchctl|osascript|ioreg|sleep|ps|lsof)#$T/bin/\2#g" "$SRC" > "$S"
+if sed "s#$T/bin/##g" "$S" | grep -qE '(/usr/s?bin|/bin)/(pmset|sudo|launchctl|osascript|ps|lsof) '; then echo "가짜로 바꾸지 못한 명령이 있습니다."; exit 1; fi
 
 fails=0
 ok() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fails=$((fails + 1)); fi; }
 reset() {
-  rm -rf "$HOME"; mkdir "$HOME"; rm -f "$T/loaded" "$T/log" "$T/admin"; touch "$T/allowed"
+  rm -rf "$HOME"; mkdir "$HOME"; rm -rf "$T/loaded" "$T/log" "$T/admin" "$T/open" "$T/procs"; mkdir "$T/procs"; touch "$T/allowed"
   echo 0 > "$T/flag"; echo AC > "$T/power"; echo 80 > "$T/charge"; echo No > "$T/lid"
 }
 run() { out=$(/bin/bash "$S" "$@" 2>&1); code=$?; }
@@ -77,5 +79,35 @@ run uninstall
 ok "uninstall은 끄고 허용과 상태를 지운다" '! on_now && grep -q "rm -f /etc/sudoers.d/keep-awake" "$T/admin" && [ ! -d "$STATE" ]'
 reset; run on 5x
 ok "잘못된 시간은 거부한다" '[ $code = 1 ] && ! on_now'
+
+# 작업이 끝나면 끄기
+claude() { mkdir -p "$HOME/.claude/sessions"; echo "{\"pid\":$1,\"status\":\"$2\"}" > "$HOME/.claude/sessions/$1.json"; echo /x/claude > "$T/procs/$1"; }
+codex() { mkdir -p "$HOME/.codex/sessions"; echo "{\"type\":\"event_msg\",\"payload\":{\"type\":\"$1\"" >> "$HOME/.codex/sessions/a.jsonl"; printf 'p1\nn%s\n' "$HOME/.codex/sessions/a.jsonl" > "$T/open"; }
+rest() { echo $(( $(date +%s) - 181 )) > "$STATE/until-done"; }    # 작업을 본 지 3분이 지난 것처럼 만든다.
+
+reset; claude 1 idle; run on --until-done; tick
+ok "작업을 아직 못 봤으면 꺼지지 않는다" 'on_now && [ ! -s "$STATE/until-done" ] && [[ "$out" == *"기다립니다"* ]]'
+claude 1 busy; tick; claude 1 idle; tick
+ok "작업이 끝나도 3분은 기다린다" 'on_now && [ -s "$STATE/until-done" ]'
+rest; tick
+ok "충전 중이어도 작업이 끝나고 3분이 지나면 꺼진다" '! on_now && [ ! -f "$STATE/until-done" ] && [ ! -f "$T/loaded" ]'
+reset; run on 2h 30 --until-done; claude 1 waiting; rest; tick
+ok "Claude가 답을 기다리면 켜 둔다" 'on_now && grep -q "^7200 30 " "$STATE/active"'
+rm "$T/procs/1"; rest; tick
+ok "Claude가 종료되면 남은 세션 파일은 무시한다" '! on_now'
+reset; run on --until-done; codex task_started; rest; tick
+ok "Codex가 작업 중이면 켜 둔다" on_now
+codex task_complete; rest; tick
+ok "Codex 작업이 끝나면 꺼진다" '! on_now'
+reset; run on --until-done; codex task_started; rm "$T/open"; rest; tick
+ok "강제 종료된 Codex는 끝난 것으로 본다" '! on_now'
+reset; run on; claude 1 idle; run until-done; was=$([ -f "$STATE/until-done" ] && echo y); run until-done off; tick
+ok "켜진 채로 고르고 취소할 수 있다" '[ "$was" = y ] && on_now'
+run until-done; run on
+ok "다시 켜면 작업이 끝나면 끄기는 풀린다" '[ ! -f "$STATE/until-done" ]'
+reset; run until-done
+ok "꺼져 있으면 until-done을 거부한다" '[ $code = 1 ] && [ ! -f "$STATE/until-done" ]'
+reset; run on; echo "<string>/old/keep-awake.sh</string>" > "$T/loaded"; run on
+ok "옛 위치에서 돌던 자동 꺼짐을 새 사본으로 바꾼다" 'grep -qF "$STATE/keep-awake.sh" "$T/loaded"'
 
 [ $fails = 0 ] && echo "모두 통과" || { echo "$fails개 실패"; exit 1; }
