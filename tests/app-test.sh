@@ -1,0 +1,27 @@
+#!/bin/bash
+# 앱의 메뉴와 움직임을 시험한다. 가짜 스크립트를 쓰므로 실제 잠자기 설정은 건드리지 않는다.
+# 화면이 켜져 있어야 하고, 약 30초 동안 메뉴 막대에 동물이 하나 더 보인다.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+T=$(mktemp -d); trap 'rm -rf "$T"; defaults delete keep-awake.test >/dev/null 2>&1 || true' EXIT
+APP="$T/Test.app"; export S="$T/home/.local/state/keep-awake"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$S"
+cat > "$APP/Contents/Resources/keep-awake.sh" <<'M'
+case "$1" in
+  setup) touch "$S/allowed"; exit ;;
+  on) [ -f "$S/allowed" ] || { echo "setup을 먼저 실행하세요."; exit 3; }
+      echo "14400 20 $(date +%s)" > "$S/active"; rm -f "$S/until"; [ "${2:-}" = --until-done ] && touch "$S/until" ;;
+  until-done) if [ "${2:-}" = off ]; then rm -f "$S/until"; else touch "$S/until"; fi ;;
+  off) rm -f "$S/active" "$S/until" ;;
+esac
+if [ -f "$S/active" ]; then
+  echo "켜짐: 충전 중이라 끌 때까지 계속 작동합니다."
+  [ -f "$S/until" ] && echo "작업이 끝나면 끄기: 작업이 시작되기를 기다립니다."
+else echo "꺼짐: 외장 모니터 없이 덮으면 잠듭니다."; fi
+echo "Now drawing from 'AC Power'"
+M
+/usr/libexec/PlistBuddy -c "Add CFBundleIdentifier string keep-awake.test" -c "Add CFBundleExecutable string Test" \
+  -c "Add CFBundlePackageType string APPL" "$APP/Contents/Info.plist" >/dev/null
+cp tests/AppTest.swift "$T/main.swift"
+swiftc -swift-version 6 -default-isolation MainActor app/App.swift app/Animal.swift app/Motion.swift "$T/main.swift" -o "$APP/Contents/MacOS/Test"
+CFFIXED_USER_HOME="$T/home" "$APP/Contents/MacOS/Test"
