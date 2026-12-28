@@ -53,14 +53,16 @@ EOF
 unload_agent() { rm -f "$PLIST"; /bin/launchctl bootout "gui/$(id -u)/$LABEL" >/dev/null 2>&1; }
 
 # 잠자기 방지를 끈 뒤에도 덮인 맥은 저절로 잠들지 않을 수 있어서 직접 재운다.
-sleep_if_closed() {
+lid_closed() {
   local lid
+  lid=$(/usr/sbin/ioreg -r -k AppleClamshellState -d 1)
+  [[ "$lid" == *'"AppleClamshellState" = Yes'* && "$lid" == *'"AppleClamshellCausesSleep" = Yes'* ]]
+}
+sleep_if_closed() {
+  lid_closed || return 0
   /bin/sleep 3
   expired && [ "$(flag)" = 0 ] || return 0    # 그사이 다시 켰으면 재우지 않는다.
-  lid=$(/usr/sbin/ioreg -r -k AppleClamshellState -d 1)
-  if [[ "$lid" == *'"AppleClamshellState" = Yes'* && "$lid" == *'"AppleClamshellCausesSleep" = Yes'* ]]; then
-    /usr/bin/pmset sleepnow >/dev/null
-  fi
+  if lid_closed; then /usr/bin/pmset sleepnow >/dev/null; fi
 }
 
 on_battery() { [[ "$(/usr/bin/pmset -g batt)" == *"Battery Power"* ]]; }
