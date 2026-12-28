@@ -1,0 +1,200 @@
+// 메뉴 막대에 잠자기 방지 상태를 보여 주고 켜고 끈다. 실제 동작은 모두 keep-awake.sh가 한다.
+import AppKit
+import ServiceManagement
+
+let script = Bundle.main.path(forResource: "keep-awake", ofType: "sh")!
+let activeFile = NSHomeDirectory() + "/.local/state/keep-awake/active"  // "초 배터리하한 켠시각(epoch)"
+
+nonisolated func run(_ command: String) -> (code: Int32, output: String) {
+    let process = Process()
+    let pipe = Pipe()
+    process.executableURL = URL(fileURLWithPath: "/bin/bash")
+    process.arguments = [script, command]
+    process.standardOutput = pipe
+    process.standardError = pipe
+    do { try process.run() } catch { return (-1, error.localizedDescription) }
+    let data = pipe.fileHandleForReading.readDataToEndOfFile()
+    process.waitUntilExit()
+    return (process.terminationStatus, String(decoding: data, as: UTF8.self))
+}
+
+func elapsed() -> String? {
+    guard let fields = try? String(contentsOfFile: activeFile, encoding: .utf8).split(whereSeparator: \.isWhitespace),
+          fields.count == 3, let started = Double(fields[2]) else { return nil }
+    let minutes = max(0, Int(Date().timeIntervalSince1970 - started) / 60)
+    return minutes < 60 ? "\(minutes)분" : "\(minutes / 60)시간 \(minutes % 60)분"
+}
+
+final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    var busy = false
+    var blazing = false
+    let animalMenu = NSMenu()
+    let animalItem = NSMenuItem(title: "동물", action: nil, keyEquivalent: "")
+    var animalMenuOpen = false
+    var appearanceObserver: NSKeyValueObservation?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        menu.delegate = self
+        item.menu = menu
+        animalMenu.autoenablesItems = false
+        animalMenu.delegate = self
+        for animal in Animal.all {
+            let entry = NSMenuItem(title: animal.name, action: #selector(pickAnimal), keyEquivalent: "")
+            entry.target = self
+            entry.image = animal.sleeping()
+            entry.representedObject = animal.id
+            animalMenu.addItem(entry)
+        }
+        animalItem.submenu = animalMenu
+        appearanceObserver = item.button?.observe(\.effectiveAppearance) { [weak self] _, _ in
+            MainActor.assumeIsolated { self?.redrawBlazingAnimal() }
+        }
+        refresh()
+        let timer = Timer(timeInterval: 10, target: self, selector: #selector(refresh), userInfo: nil, repeats: true)
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) { if menu === item.menu { refresh() } }
+    func menuWillOpen(_ menu: NSMenu) { if menu === animalMenu { animalMenuOpen = true } }
+    func menuDidClose(_ menu: NSMenu) { if menu === animalMenu { animalMenuOpen = false } }
+
+    var animal: Animal {
+        let id = UserDefaults.standard.string(forKey: "animal")
+        return Animal.all.first { $0.id == id } ?? Animal.all[0]
+    }
+
+    @objc func pickAnimal(_ entry: NSMenuItem) {
+        UserDefaults.standard.set(entry.representedObject, forKey: "animal")
+        refresh()
+    }
+
+    @objc func refresh() {
+        guard !busy, let menu = item.menu else { return }
+        let line = run("status").output.split(separator: "\n").first.map(String.init) ?? "상태를 읽지 못했습니다."
+        let on = line.hasPrefix("켜짐"), off = line.hasPrefix("꺼짐")
+        let title = on ? "켜짐" + (elapsed().map { " · 켠 지 \($0)" } ?? "") : off ? "꺼짐" : "확인 필요"
+        let label = "잠자기 방지 \(title)"
+        if on { setIcon(animal.blazing(dark: menuBarIsDark), label, blazing: true) }
+        else if off { setIcon(animal.sleeping(), label) }
+        else { setIcon(symbol("exclamationmark.triangle.fill"), label) }
+        let selected = animal.id
+        for entry in animalMenu.items { entry.state = entry.representedObject as? String == selected ? .on : .off }
+
+        guard !animalMenuOpen else { return }  // 다시 만들면 고르던 하위 메뉴가 닫힌다.
+        menu.removeAllItems()
+        menu.addItem(.sectionHeader(title: "잠자기 방지"))
+        add(title, nil)
+        let detail = on || off ? String(line.drop { $0 != ":" }.dropFirst(2)) : line
+        for sentence in detail.components(separatedBy: ". ") { add(sentence, nil) }
+        menu.addItem(.separator())
+        if !on { add("켜기", #selector(turnOn)) }
+        if !off { add("끄기", #selector(turnOff)) }
+        menu.addItem(.separator())
+        animalItem.isEnabled = true
+        menu.addItem(animalItem)
+        add("로그인할 때 열기", #selector(toggleLogin)).state = SMAppService.mainApp.status == .enabled ? .on : .off
+        add("제거 준비…", #selector(uninstall))
+        add("아이콘 종료", #selector(quit))
+    }
+
+    @discardableResult
+    func add(_ title: String, _ action: Selector?) -> NSMenuItem {
+        let entry = NSMenuItem(title: title, action: action, keyEquivalent: "")
+        entry.target = self
+        entry.isEnabled = action != nil
+        item.menu?.addItem(entry)
+        return entry
+    }
+
+    func symbol(_ name: String) -> NSImage? { NSImage(systemSymbolName: name, accessibilityDescription: nil) }
+
+    func setIcon(_ image: NSImage?, _ label: String, blazing: Bool = false) {
+        image?.accessibilityDescription = label
+        item.button?.image = image
+        item.button?.toolTip = label
+        self.blazing = blazing
+    }
+
+    var menuBarIsDark: Bool {
+        let match = item.button?.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua, .vibrantLight, .vibrantDark])
+        return match == .darkAqua || match == .vibrantDark
+    }
+
+    // 켜짐 그림은 template이 아니라서 메뉴 막대의 밝기가 바뀌면 다시 그린다.
+    func redrawBlazingAnimal() {
+        guard blazing, let button = item.button else { return }
+        setIcon(animal.blazing(dark: menuBarIsDark), button.toolTip ?? "", blazing: true)
+    }
+
+    @objc func turnOn() { change("on") }
+    @objc func turnOff() { change("off") }
+    @objc func quit() { NSApp.terminate(nil) }
+
+    @objc func toggleLogin() {
+        let login = SMAppService.mainApp
+        do { if login.status == .enabled { try login.unregister() } else { try login.register() } }
+        catch { alert("로그인할 때 열기를 바꾸지 못했습니다", error.localizedDescription) }
+    }
+
+    // 앱만 지우면 켜 둔 상태와 암호 없이 켜는 허용이 맥에 남는다.
+    @objc func uninstall() {
+        guard !busy, alert("맥에 남긴 설정을 지울까요?",
+                           "잠자기 방지를 끄고, 암호 없이 켜고 끄는 허용과 자동 실행을 없앱니다. 관리자 암호가 필요합니다. 끝나면 앱을 휴지통에 버리면 됩니다.",
+                           confirm: "지우고 종료") else { return }
+        Task {
+            let result = await perform("uninstall")
+            guard result.code == 0 else { alert("설정을 지우지 못했습니다", result.output); return }
+            if SMAppService.mainApp.status == .enabled { try? await SMAppService.mainApp.unregister() }
+            NSApp.terminate(nil)
+        }
+    }
+
+    func change(_ command: String) {
+        guard !busy else { return }
+        Task {
+            var result = await perform(command)
+            if result.code == 3 {  // 암호 없이 켜는 허용이 아직 없다.
+                guard alert("처음 한 번 관리자 암호가 필요합니다",
+                            "맥을 덮어도 깨어 있게 하는 설정(pmset disablesleep)만 앞으로 암호 없이 켜고 끄도록 허용합니다. 이 앱은 암호를 보거나 저장하지 않습니다.",
+                            confirm: "계속") else { return }
+                result = await perform("setup")
+                if result.code == 0 { result = await perform(command) }
+            }
+            if result.code != 0 {
+                alert(command == "on" ? "잠자기 방지를 켜지 못했습니다" : "잠자기 방지를 끄지 못했습니다", result.output)
+            }
+        }
+    }
+
+    func perform(_ command: String) async -> (code: Int32, output: String) {
+        busy = true
+        setIcon(symbol("hourglass"), "바꾸는 중")
+        item.menu?.items.forEach { $0.isEnabled = false }
+        let result = await Task.detached { run(command) }.value
+        busy = false
+        refresh()
+        return result
+    }
+
+    /// confirm을 주면 취소 단추도 보여 주고, 확인을 눌렀는지 돌려준다.
+    @discardableResult
+    func alert(_ title: String, _ text: String, confirm: String? = nil) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = text
+        if let confirm {
+            alert.addButton(withTitle: confirm)
+            alert.addButton(withTitle: "취소")
+        }
+        NSApp.activate()
+        return alert.runModal() == .alertFirstButtonReturn
+    }
+}
+
+let delegate = App()
+NSApplication.shared.delegate = delegate
+NSApplication.shared.setActivationPolicy(.accessory)
+NSApplication.shared.run()

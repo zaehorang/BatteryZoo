@@ -1,0 +1,69 @@
+#!/bin/bash
+# build/KeepAwake.app과 내려받기용 zip을 만든다.
+# 사용법: build.sh           이 맥에서 써 볼 앱(임시 서명)
+#         build.sh release   Developer ID 서명과 Apple 인증(README의 "배포" 참고)
+#         build.sh images    아이콘과 README 그림을 다시 그린다
+set -euo pipefail
+VERSION=0.1.0
+NOTARY_PROFILE=keep-awake    # xcrun notarytool store-credentials로 저장한 이름
+cd "$(dirname "$0")"
+OUT="$(cd .. && pwd)/build"
+APP="$OUT/KeepAwake.app"
+MODE=${1:-local}
+mkdir -p "$OUT"
+
+if [ "$MODE" = images ]; then
+  T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+  mkdir "$T/icon.iconset"; cp animals.txt "$T/"
+  swiftc -swift-version 6 -default-isolation MainActor AnimalIcon.swift make-images.swift -o "$T/make-images"
+  (cd "$T" && ./make-images)
+  iconutil -c icns "$T/icon.iconset" -o AppIcon.icns
+  cp "$T/animals.png" animals.png
+  exit
+fi
+
+SIGN=-
+if [ "$MODE" = release ]; then
+  SIGN=$(security find-identity -v -p codesigning | awk '/Developer ID Application/{print $2; exit}')
+  [ -n "$SIGN" ] || { echo "Developer ID Application 인증서가 없습니다." >&2; exit 1; }
+fi
+
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp animals.txt AppIcon.icns ../skills/keep-awake/scripts/keep-awake.sh "$APP/Contents/Resources/"
+cat > "$APP/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>io.github.zaehorang.keep-awake</string>
+<key>CFBundleName</key><string>KeepAwake</string>
+<key>CFBundleExecutable</key><string>KeepAwake</string>
+<key>CFBundleIconFile</key><string>AppIcon</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>$VERSION</string>
+<key>CFBundleVersion</key><string>$VERSION</string>
+<key>CFBundleDevelopmentRegion</key><string>ko</string>
+<key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>LSUIElement</key><true/>
+</dict></plist>
+PLIST
+for ARCH in arm64 x86_64; do
+  swiftc -O -swift-version 6 -default-isolation MainActor -target $ARCH-apple-macosx14.0 \
+    main.swift AnimalIcon.swift -o "$OUT/KeepAwake-$ARCH"
+done
+lipo -create "$OUT"/KeepAwake-{arm64,x86_64} -output "$APP/Contents/MacOS/KeepAwake"
+rm "$OUT"/KeepAwake-{arm64,x86_64}
+
+ZIP="$OUT/KeepAwake-$VERSION.zip"
+if [ "$MODE" = release ]; then
+  codesign --force --options runtime --timestamp --sign "$SIGN" "$APP"
+  ditto -c -k --keepParent "$APP" "$ZIP"
+  xcrun notarytool submit "$ZIP" --keychain-profile "$NOTARY_PROFILE" --wait
+  xcrun stapler staple "$APP"
+  spctl --assess --type execute -v "$APP"
+else
+  codesign --force --sign "$SIGN" "$APP"
+fi
+rm -f "$ZIP"
+ditto -c -k --keepParent "$APP" "$ZIP"
+echo "$ZIP"
