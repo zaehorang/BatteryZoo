@@ -1,7 +1,7 @@
 #!/bin/bash
 # build/의 앱과 내려받기용 zip을 만든다.
-# 사용법: build.sh           이 맥에서 써 볼 앱(임시 서명)
-#         build.sh release   Developer ID 서명과 Apple 인증(README의 "배포" 참고)
+# 사용법: build.sh           배포할 앱(인증서가 필요 없는 임시 서명)
+#         build.sh release   Developer ID 인증서와 notarytool 인증 정보가 있을 때만: 서명과 Apple 공증
 #         build.sh images    아이콘과 README 그림을 다시 그린다
 set -euo pipefail
 NAME=KeepAwake    # 앱 이름. 바꾸면 README도 고친다.

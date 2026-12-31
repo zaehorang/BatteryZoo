@@ -18,7 +18,10 @@
 macOS 14 이상이 필요합니다.
 
 1. [Releases](https://github.com/zaehorang/keep-awake/releases)에서 zip을 내려받아 풀고, `KeepAwake.app`을 응용 프로그램 폴더로 옮겨 엽니다.
-2. 메뉴 막대의 동물을 누르고 **켜기**를 고릅니다. 처음 한 번만 관리자 암호를 묻습니다.
+2. Apple의 확인(공증)을 받지 않은 앱이라 처음에는 macOS가 막습니다. 경고를 닫고 **시스템 설정 > 개인정보 보호 및 보안**에서 **그래도 열기**를 누릅니다. 이 단추는 앱을 열어 본 뒤 약 1시간 동안 보입니다. ([Apple 안내](https://support.apple.com/ko-kr/guide/mac-help/mh40616/mac))
+3. 메뉴 막대의 동물을 누르고 **켜기**를 고릅니다. 처음 한 번만 관리자 암호를 묻습니다.
+
+내려받은 파일을 믿기 어렵다면 코드를 보고 `app/build.sh`로 직접 만들어 쓸 수 있습니다. Xcode가 필요합니다.
 
 ## 스킬 설치
 
@@ -66,11 +69,7 @@ app/build.sh images   # 아이콘과 위 그림 다시 그리기
 
 ### 배포
 
-Developer ID Application 인증서가 키체인에 있어야 하고, `xcrun notarytool store-credentials keep-awake`로 Apple 인증 정보를 한 번 저장해야 합니다. 버전은 `app/build.sh`의 `VERSION`에서 바꿉니다.
-
-```bash
-app/build.sh release   # 서명, Apple 인증, zip 만들기
-```
+`app/build.sh`의 `VERSION`을 바꾸고 실행하면 `build/KeepAwake-<버전>.zip`이 만들어집니다. 이 파일을 Releases에 올립니다. Apple 인증서는 필요하지 않습니다.
 
 ## 라이선스
 
