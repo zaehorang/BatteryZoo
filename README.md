@@ -2,7 +2,7 @@
 
 # BatteryZoo
 
-**English** · [한국어](README.ko.md)
+**English** · [한국어](README.ko.md) · [Website](https://zaehorang.github.io/BatteryZoo/)
 
 A menu bar app that keeps your Mac awake with the lid closed.
 

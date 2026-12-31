@@ -2,7 +2,7 @@
 
 # BatteryZoo
 
-[English](README.md) · **한국어**
+[English](README.md) · **한국어** · [홈페이지](https://zaehorang.github.io/BatteryZoo/)
 
 **덮어도 안 자쥬~ 배터리쥬!**
 
