@@ -126,9 +126,11 @@ private struct Pose {
         leftEar = spring(segment(t, 0.55, 1.3))
         rightEar = spring(segment(t, 0.68, 1.45))
         out = spring(segment(t, 0.55, 1.35))
-        leg = ease(t, 0.4, 0.65)
+        leg = ease(t, 0.4, 0.8)
         flicker = t > 0.8 ? 1 - ease(t, 2.2, 2.7) : 0
         switch id {
+        case "turtle":
+            out = ease(t, 0.55, 0.95)
         case "tiger":
             mouth = hold(t, 1.05, 1.25, 1.85, 2.15)
         case "dragon":
@@ -240,7 +242,7 @@ private struct Pose {
         leftEar = 1 - ease(t, 1.75, 2.3)
         rightEar = 1 - ease(t, 1.95, 2.5)
         out = 1 - ease(t, 1.5, 2.1)
-        leg = 1 - ease(t, 2, 2.4)
+        leg = 1 - ease(t, 1.7, 2.5)
         scaleY = (1 + 0.06 * mouth) * (1 - 0.05 * bump(t, 2.2, 2.7) + 0.035 * bump(t, 2.8, 4.1))
     }
 }
@@ -252,13 +254,13 @@ private enum Outline {
         [41, 13, 46, 14, 49, 16], [51, 8, 61, 6, 65, 13], [68, 19, 66, 25, 62, 28], [64, 33, 65, 38, 65, 42],
         [66, 45, 68, 47, 70, 49], [67, 51, 65, 52, 63, 52], [59, 61, 48, 66, 36, 66]])
     static let dragon = symmetric(36, 22, [
-        [40, 22, 43, 21, 45, 18], [46, 12, 49, 6, 55, 2], [54, 6, 55, 10, 57, 12], [60, 13, 64, 12, 67, 9],
-        [67, 16, 64, 21, 60, 25], [64, 26, 68, 26, 71, 25], [70, 30, 68, 34, 65, 36], [67, 38, 69, 39, 71, 39],
-        [69, 45, 64, 49, 57, 49], [56, 62, 48, 69, 36, 69]])
+        [41, 22, 44, 21, 46, 17], [47, 11, 51, 6, 57, 2], [55, 9, 56, 15, 58, 19], [62, 21, 66, 19, 70, 15],
+        [69, 24, 66, 29, 62, 32], [65, 34, 68, 34, 71, 33], [69, 40, 64, 45, 57, 47], [57, 54, 55, 60, 50, 64],
+        [46, 68, 41, 69, 36, 69]])
     static let rabbitHead = symmetric(36, 30, [[42, 29, 50, 30, 55, 33], [62, 38, 65, 44, 65, 51], [65, 63, 50, 69, 36, 69]])
     static let rabbitEar = svg("M-7 2C-8 -14 -3 -30 4 -30C12 -30 11 -12 6 4Z")
-    static let shell = svg("M1.5 54C1.5 35.5 10 26 24 26C38 26 46 35.5 46 54Z")
-    static let turtleNeck = svg("M34 56L48 56C58 56 63 50.5 63 42.5C68 39 71 34.5 71 28C71 18.5 63.5 11.5 54 11.5C44.5 11.5 37 18.5 37 28C37 33 39 36.5 41 39.5L34 47Z")
+    static let shell = svg("M1 47C1 28 9 15 22.5 15C36 15 44 27 44 47Z")
+    static let turtleHead = svg("M55 14C65 14 71 20 72 28C74 30 75 33 74 36C72 41 65 42 57 42C48 42 42 36 42 28C42 20 47 14 55 14Z")
     static let cat = symmetric(36, 17, [
         [41, 17, 45, 18, 48, 19], [53, 13, 58, 8, 62, 6], [66, 5, 67, 20, 66, 31], [70, 50, 58, 65, 36, 65]])
     static let fox = symmetric(36, 20, [
@@ -399,7 +401,9 @@ private struct Pen {
     func cutFill(_ path: CGPath, _ width: CGFloat = 0) { cut(path, fills: true, width) }
     func cutLine(_ path: CGPath, _ width: CGFloat) { cut(path, fills: false, width) }
 
-    func body(_ path: CGPath, _ width: CGFloat = 5) { on ? fill(path) : line(path, width) }
+    /// 차오르는 동안에는 면도 선만큼 두껍게 해서 경계에서 윤곽이 어긋나지 않는다.
+    var rim: CGFloat { 1 - segment(pose.fill, 0.6, 1) }
+    func body(_ path: CGPath, _ width: CGFloat = 5) { on ? fill(path, width * rim) : line(path, width) }
     /// 줄무늬처럼 켜지면 뚫리는 선.
     func mark(_ path: CGPath, _ width: CGFloat) { on ? cutLine(path, width) : line(path, width) }
     func dot(_ path: CGPath, _ width: CGFloat = 2.5) { on ? cutFill(path, width) : fill(path, width) }
@@ -421,11 +425,11 @@ private struct Pen {
         }
     }
 
-    func eye(_ center: CGFloat, _ y: CGFloat, _ k: CGFloat, _ mirrored: Bool = false) {
+    func eye(_ center: CGFloat, _ y: CGFloat, _ k: CGFloat, _ mirrored: Bool = false, half: CGFloat = 7) {
         let x = center + (mirrored ? -pose.look : pose.look)
         let lid = max(pose.lid, mirrored ? pose.wink : 0)
         if !on || lid > 0.8 || pose.flame < 0.15 {
-            mark(arcPath(x - 7, y - 1, x, y + 6, x + 7, y - 1), 4.8)
+            mark(arcPath(x - half, y - 1, x, y + 6, x + half, y - 1), 4.8)
             return
         }
         let q = pose.phase + (mirrored ? 5 : 0)
@@ -498,17 +502,17 @@ private struct Pen {
 
     func tiger() {
         body(Outline.tiger)
-        both { _ in mark(svg("M26 17L29 24"), 4.6) }
+        both { _ in mark(svg("M25.5 17L28 23"), 4.6) }
         mark(svg("M36 15L36 25"), 4.6)
         if on { both { _ in cutLine(svg("M13 52L19 52"), 4.5) } }
-        both { eye(22.5, 39, 0.95, $0) }
+        both { eye(22.5, 40, 0.86, $0) }
         shifted(0, (on ? 1.5 : 0) - 4 * pose.mouth) { dot(Outline.nose) }
         mouth(56, 8.5, 6.5)
     }
 
     func dragon() {
         let breath = pose.breath
-        let scale = 1 - 0.34 * breath
+        let scale = 1 - 0.2 * breath
         isolated {
             c.translateBy(x: 36, y: 0)
             c.scaleBy(x: scale, y: scale)
@@ -516,10 +520,10 @@ private struct Pen {
             body(Outline.dragon)
             if on { cutLine(svg("M36 27L36 35"), 4.5) }
             both { eye(23, 39.5, 0.9, $0) }
-            both { _ in mark(segmentPath(29.5, 57 - 3 * pose.mouth, 30.5, 58 - 3 * pose.mouth), 5) }
+            both { _ in dot(oval(28.5, 56 - 3 * pose.mouth, 3, 2.4), 0) }
             mouth(62, 6, 4)
         }
-        if breath > 0.03 { jet(36, 69 * scale - 4, 0, breath) }
+        if breath > 0.03 { jet(36, 64 * scale, 0, 0.8 * breath) }
     }
 
     func rabbit() {
@@ -537,14 +541,14 @@ private struct Pen {
             both { inEar($0) { draw(Outline.rabbitEar) } }
         }
         if on {
-            parts { fill($0) }
+            parts { fill($0, 9.6 * rim) }
             both { inEar($0) { cutLine(svg("M1.5 -21L-.5 -9"), 4.5) } }
         } else {
             // 귀와 머리가 겹친 곳에 선이 남지 않게, 굵게 칠한 뒤 속을 비운다.
             parts { fill($0, 9.6) }
             parts { cutFill($0) }
         }
-        both { eye(23.5, 47.5, 0.85, $0) }
+        both { eye(22.5, 47.5, 0.82, $0) }
         shifted(0, 8 - 3 * pose.mouth) { dot(Outline.nose) }
         mouth(62.5, 5, 4)
     }
@@ -552,27 +556,27 @@ private struct Pen {
     func turtle() {
         let hidden = 1 - pose.out
         let folded = 1 - pose.leg
-        line(segmentPath(11, 59 - 7 * folded, 11, 64 - 7 * folded), 9)
-        line(segmentPath(36, 59 - 7 * folded, 36, 64 - 7 * folded), 9)
-        shifted(2 * folded, 8 * folded) {
+        shifted(0, 11 * folded) {
+            let x = 56 + hidden, y = 28 + 14.5 * hidden
+            if on { line(arcPath(42, 51, 55, 51, x + 1, y + 6), 13) }
             isolated {
-                c.clip(to: CGRect(x: -10, y: -20, width: 100, height: 76.5))
-                isolated {
-                    c.translateBy(x: 54 - hidden, y: 28 + 17 * hidden)
-                    c.scaleBy(x: 1 - 0.2 * hidden, y: 1 - 0.2 * hidden)
-                    c.translateBy(x: -54, y: -28)
-                    body(Outline.turtleNeck, 5 + hidden)
-                    eye(55 + 2 * hidden, 29 + 3 * hidden, 0.95)
-                }
-                if !on && hidden > 0.4 { line(svg("M40 54L62 54"), 5) }
+                c.translateBy(x: x, y: y)
+                c.scaleBy(x: 1 - 0.08 * hidden, y: 1 - 0.08 * hidden)
+                c.translateBy(x: -56, y: -28)
+                body(Outline.turtleHead, 5.5)
+                eye(57 + 2.5 * hidden, 28 + hidden, 0.82, half: 5.5)
             }
-            cutFill(Outline.shell, on ? 6 : 9)
-            body(Outline.shell)
-            if on {
-                cutLine(svg("M19 36L29 36L33 43L29 49L19 49L15 43Z"), 4)
-            } else {
-                fill(svg("M20 37L28 37L31 42L28 47L20 47L17 42Z"), 2)
+            cutFill(Outline.shell, on ? 9 : 14)
+            cutLine(segmentPath(2, 54, 43, 54), 15)
+            // 다리와 꼬리는 등딱지 테두리에 붙어서 접힌다.
+            if folded < 1 {
+                line(segmentPath(10, 57 - 4 * folded, 9, 63 - 10 * folded), 10)
+                line(segmentPath(35, 57 - 4 * folded, 36, 63 - 10 * folded), 10)
             }
+            if on { fill(Outline.shell) } else { line(svg("M1 53C1 28 9 15 22.5 15C36 15 44 28 44 53"), 5) }
+            line(segmentPath(0, 54, 45, 54), 6)
+            mark(svg("M17 25L28 25L33 34L28 43L17 43L12 34Z"), 4)
+            mark(svg("M12 34L4 34M33 34L41 34"), 4)
         }
     }
 
@@ -583,8 +587,8 @@ private struct Pen {
                 c.translateBy(x: 14, y: 54)
                 c.rotate(by: pose.twitch)
                 c.translateBy(x: -14, y: -54)
-                mark(svg(on ? "M9 52L16 53" : "M11 48L18 49"), 4.2)
-                mark(svg(on ? "M15 60L21 57" : "M14 56L20 54"), 4.2)
+                mark(svg(on ? "M7 50.5L15 51.5" : "M10 47.5L17 48.5"), 4.2)
+                mark(svg(on ? "M11 62L21 58.5" : "M14 58L21 56"), 4.2)
             }
         }
         both { eye(22.5, 38, 0.95, $0) }
@@ -596,7 +600,7 @@ private struct Pen {
         body(Outline.fox)
         if on { both { _ in cutLine(svg("M12 13L15 21"), 4.5) } }
         both { eye(22.5, 38.5, 0.92, $0) }
-        shifted(pose.look * 1.2, -3 * pose.mouth) { dot(svg(on ? "M30 56L42 56L36 63Z" : "M29 54L43 54L36 63Z")) }
+        shifted(pose.look * 0.6, -3 * pose.mouth) { dot(svg(on ? "M30 54.5L42 54.5L36 61Z" : "M30.5 53L41.5 53L36 59.5Z")) }
         mouth(62, 3.5, 3)
     }
 
@@ -612,43 +616,39 @@ private struct Pen {
     }
 
     func panda() {
-        both { _ in fill(oval(12, 15, 10, 10)) }
-        cutFill(Outline.panda, on ? 5 : 10)
+        both { _ in fill(oval(13.5, 16, 10, 10)) }
+        cutFill(Outline.panda, on ? 0 : 3)
         body(Outline.panda)
         let shut = pose.lid > 0.8 || pose.flame < 0.15
         both { mirrored in
             if on {
-                cutFill(oval(22, 39, 11.5, shut ? 10 : 13))
-                if shut { line(svg("M15 38Q22 45 29 38"), 4.2) } else { eye(22, 39.5, 0.92, mirrored) }
+                cutFill(oval(22, 39, 11.5, mix(13, 9.5, clamp(pose.lid / 0.8))))
+                if shut { line(svg("M16 38Q22 44 28 38"), 4.4) } else { eye(22, 39.5, 0.92, mirrored) }
             } else {
-                fill(oval(23, 40, 10.5, 9.5))
-                cutLine(svg("M16 38Q23 44 30 38"), 4.2)
+                fill(oval(22.5, 39, 11, 9.5))
+                cutLine(svg("M16.5 38Q22.5 44 28.5 38"), 4.4)
             }
         }
-        shifted(0, (on ? 5 : 2) - 3 * pose.mouth) { dot(Outline.nose) }
+        shifted(0, (on ? 5 : 3) - 3 * pose.mouth) { dot(Outline.nose) }
         mouth(59, 5, 3.5)
     }
 
     func frog() {
         body(Outline.frog)
-        both { eye(19, 22, 0.85, $0) }
+        if pose.croak > 0.05 { fill(oval(36, 63, 17 * pose.croak, 8.5 * pose.croak)) }
+        both { eye(19, on ? 22 : 21.5, 0.85, $0, half: 5.5) }
         if pose.mouth < 0.12 { mark(svg("M17.5 48Q36 62 54.5 48"), 5) } else { mouth(49, 15, 8) }
-        if pose.croak > 0.05 {
-            let throat = oval(36, 63, 17 * pose.croak, 9 * pose.croak)
-            cutFill(throat, 8 * pose.croak)
-            fill(throat)
-        }
     }
 
     func owl() {
         body(Outline.owl)
         if on {
-            both { _ in cutLine(svg("M20 58L24 61"), 4.2) }
+            both { _ in cutLine(svg("M22 57.5L25 59.5"), 4.4) }
         } else {
             both { _ in line(svg("M36 32Q29 24 17 23"), 4.5) }
         }
-        both { eye(21, on ? 38 : 40, on ? 1 : 0.95, $0) }
-        dot(svg(on ? "M31 48L41 48L36 58Z" : "M31 46L41 46L36 56Z"))
+        both { eye(21, on ? 38 : 40, 0.95, $0) }
+        dot(svg(on ? "M30 47.5L42 47.5L36 59Z" : "M30.5 46L41.5 46L36 57Z"))
         mouth(60, 4, 3.5)
     }
 
@@ -660,9 +660,9 @@ private struct Pen {
             c.translateBy(x: 36 + pose.look * 1.5, y: y)
             c.scaleBy(x: 1 + 0.14 * pose.snort, y: 1 - 0.1 * pose.snort)
             c.translateBy(x: -36, y: -y)
-            if on { cutFill(oval(36, y, 11.5, 8)) } else { line(oval(36, y, 11, 7.5), 4.2) }
-            both { _ in fill(oval(32, y, 2.4, 3.1)) }
+            if on { cutFill(oval(36, y, 12.5, 8.5)) } else { line(oval(36, y, 12.5, 8.5), 4.4) }
+            both { _ in fill(oval(31.3, y, 2.4, 3.1)) }
         }
-        if pose.breath > 0.05 { both { _ in jet(29, 58, 0.75, 0.5 * pose.breath) } }
+        if pose.breath > 0.05 { both { _ in jet(26, 58, 0.75, 0.45 * pose.breath) } }
     }
 }
