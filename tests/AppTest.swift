@@ -13,6 +13,14 @@ func ok(_ name: String, _ passed: Bool) {
     if !passed { fails += 1 }
 }
 /// 패널 위쪽에서 y만큼 내려온 곳을 실제로 누른다.
+/// 패널 왼쪽 위 해가 있는 곳의 그림
+func sunPixels() -> Data {
+    let view = app.panel.contentView!
+    let area = NSRect(x: 23, y: view.isFlipped ? 19 : view.bounds.height - 79, width: 60, height: 60)
+    let rep = view.bitmapImageRepForCachingDisplay(in: area)!
+    view.cacheDisplay(in: area, to: rep)
+    return rep.tiffRepresentation!
+}
 func click(x: CGFloat = 160, y: CGFloat) {
     for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
         let point = NSPoint(x: x, y: app.panel.frame.height - y)
@@ -81,6 +89,14 @@ Task {
     ok("움직이는 동안 그림이 바뀐다", first != pixels())
     await wait(2.2)
     ok("움직임이 끝나면 멈춘다", app.animation == nil)
+
+    // 시험하는 동안 다른 곳을 누르면 패널이 닫히므로 다시 연다.
+    if !app.panel.isVisible { app.togglePanel(); await wait(0.3) }
+    var sun = sunPixels(); await wait(0.3)
+    ok("켜져 있으면 해가 이글거린다", app.panel.isVisible && sun != sunPixels())
+    app.toggleMotion(); await wait(0.3); sun = sunPixels(); await wait(0.3)
+    ok("움직이기를 끄면 해도 멈춘다", app.panel.isVisible && sun == sunPixels())
+    app.toggleMotion(); await wait(0.1)
 
     ok("작업이 끝나면 끄기는 처음에 꺼져 있다", !app.model.untilDone)
     app.setUntilDone(true); await settle()

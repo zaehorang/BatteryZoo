@@ -18,7 +18,9 @@ struct StageCard: View {
         .padding(EdgeInsets(top: 12, leading: 14, bottom: 14, trailing: 14))
         .foregroundStyle(ink)
         .background(alignment: .topLeading) {
-            Circle().fill(hex(on ? 0xFFE27A : 0x5B7196)).frame(width: 30, height: 30).offset(x: 26, y: 20)    // 해와 달
+            // 해와 달. 가운데가 카드 왼쪽에서 41, 위에서 37이다.
+            Group { if on { sun } else { Moon().fill(hex(0xFFE9A8)).frame(width: 36, height: 36) } }
+                .frame(width: 60, height: 60).offset(x: 11, y: 7).accessibilityHidden(true)
         }
         .background(sky, in: .rect(cornerRadius: 14))
     }
@@ -49,6 +51,17 @@ struct StageCard: View {
     }
 
     /// 닫혀 있을 때는 그리지 않는다.
+    @ViewBuilder private var sun: some View {
+        if model.isOpen {
+            if model.motionOff || model.reduceMotion {
+                Sun(seconds: 0)
+            } else {
+                TimelineView(.animation(minimumInterval: 1.0 / 20)) { Sun(seconds: $0.date.timeIntervalSinceReferenceDate) }
+            }
+        }
+    }
+
+    /// 닫혀 있을 때는 그리지 않는다.
     @ViewBuilder private func bigAnimal(_ ink: Color) -> some View {
         if !model.isOpen {
             Color.clear
@@ -67,5 +80,44 @@ struct StageCard: View {
                 }
             }
         }
+    }
+}
+
+/// 불꽃이 제각각 길어졌다 짧아지며 이글거리는 해. 4초마다 되풀이된다.
+private struct Sun: View {
+    let seconds: Double
+
+    var body: some View {
+        Canvas { context, size in
+            let center = CGPoint(x: size.width / 2, y: size.height / 2)
+            context.fill(flames(center, base: 15, reach: 13.5, shift: 0), with: .color(hex(0xFF7A1A)))
+            context.fill(flames(center, base: 13.5, reach: 9, shift: 1.3), with: .color(hex(0xFFB52E)))
+            context.fill(Path(ellipseIn: CGRect(x: center.x - 12.5, y: center.y - 12.5, width: 25, height: 25)), with: .color(hex(0xFFE27A)))
+        }
+    }
+
+    private func flames(_ center: CGPoint, base: Double, reach: Double, shift: Double) -> Path {
+        let count = 9, step = 2 * Double.pi / Double(count), turn = seconds.truncatingRemainder(dividingBy: 4) / 4 * 2 * .pi
+        func point(_ angle: Double, _ radius: Double) -> CGPoint {
+            CGPoint(x: center.x + cos(angle) * radius, y: center.y + sin(angle) * radius)
+        }
+        var path = Path()
+        path.move(to: point(-step / 2, base))
+        for i in 0..<count {
+            let angle = Double(i) * step, phase = Double(i) * 2.4 + shift
+            let flicker = 0.68 + 0.2 * sin(turn * 3 + phase) + 0.12 * sin(turn * 7 + phase * 1.7)
+            let tip = point(angle + step * (0.3 + 0.28 * sin(turn * 2 + phase)), base + reach * flicker)
+            path.addQuadCurve(to: tip, control: point(angle - step * 0.3, base + reach * 0.55))
+            path.addQuadCurve(to: point(angle + step / 2, base), control: point(angle + step * 0.38, base + reach * 0.2))
+        }
+        path.closeSubpath()
+        return path
+    }
+}
+
+private struct Moon: Shape {
+    nonisolated func path(in rect: CGRect) -> Path {
+        let bite = rect.insetBy(dx: rect.width * 0.08, dy: rect.height * 0.08).offsetBy(dx: rect.width * 0.3, dy: -rect.height * 0.14)
+        return Path(ellipseIn: rect).subtracting(Path(ellipseIn: bite))
     }
 }
