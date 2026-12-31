@@ -44,6 +44,7 @@ final class App: NSObject, NSApplicationDelegate {
     var energy: Double { get { model.energy } set { model.energy = newValue } }
     var status: String?    // 마지막으로 읽은 상태. 패널은 이것으로 바로 연다.
     var reading: Task<Void, Never>?
+    var asking = false    // 종료할지 묻는 중
     var animation: Timer?
     var lastMotion = Date()
     var appearanceObserver: NSKeyValueObservation?
@@ -199,7 +200,30 @@ final class App: NSObject, NSApplicationDelegate {
         UserDefaults.standard.set(wanted, forKey: "untilDone")
         if state == .on { change(wanted ? ["until-done"] : ["until-done", "off"]) } else { model.untilDone = wanted }
     }
-    func quit() { NSApp.terminate(nil) }
+
+    /// 앱을 종료해도 잠자기 방지는 그대로 켜져 있으므로 먼저 묻는다. 로그아웃이나 맥 종료 때는 거치지 않는다.
+    func quit() {
+        guard !asking else { return }
+        asking = true
+        Task {
+            defer { asking = false }
+            while busy { try? await Task.sleep(for: .milliseconds(50)) }
+            status = await Task.detached { run(["status"]).output }.value    // 채팅이나 터미널에서 방금 켰을 수도 있다.
+            render()
+            if state != .off {
+                switch ask(state == .on ? Text.quitTitle : Text.quitUnsureTitle, "\(model.ruleText)\n\n\(Text.quitDetail)",
+                           [Text.quitTurnOff, Text.quitKeepOn, Text.cancel]) {
+                case .alertFirstButtonReturn:
+                    let result = await perform(["off"])
+                    guard result.code == 0, state == .off else { alert(Text.turnOffFailed, result.output); return }
+                case .alertSecondButtonReturn: break
+                default: return
+                }
+            }
+            terminate()
+        }
+    }
+    var terminate: () -> Void = { NSApp.terminate(nil) }    // 시험에서 바꿔 끼운다.
 
     func toggleLogin() {
         let login = SMAppService.mainApp
@@ -257,15 +281,19 @@ final class App: NSObject, NSApplicationDelegate {
     /// confirm을 주면 취소 단추도 보여 주고, 확인을 눌렀는지 돌려준다.
     @discardableResult
     func alert(_ title: String, _ text: String, confirm: String? = nil) -> Bool {
+        ask(title, text, confirm.map { [$0, Text.cancel] } ?? []) == .alertFirstButtonReturn
+    }
+
+    /// 첫 단추가 기본이고, 단추가 여럿이면 마지막이 Esc로 누르는 취소다.
+    func ask(_ title: String, _ text: String, _ buttons: [String]) -> NSApplication.ModalResponse {
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = text
-        if let confirm {
-            alert.addButton(withTitle: confirm)
-            alert.addButton(withTitle: Text.cancel)
-        }
+        for button in buttons { alert.addButton(withTitle: button) }
+        if buttons.count > 1 { alert.buttons.last?.keyEquivalent = "\u{1b}" }
+        alert.window.preventsApplicationTerminationWhenModal = false    // 묻는 중이어도 로그아웃과 맥 종료를 막지 않는다.
         panel.close()
         NSApp.activate()
-        return alert.runModal() == .alertFirstButtonReturn
+        return alert.runModal()
     }
 }

@@ -12,7 +12,6 @@ func ok(_ name: String, _ passed: Bool) {
     print(passed ? "ok  " : "FAIL", name)
     if !passed { fails += 1 }
 }
-/// 패널 위쪽에서 y만큼 내려온 곳을 실제로 누른다.
 /// 패널 왼쪽 위 해가 있는 곳의 그림
 func sunPixels() -> Data {
     let view = app.panel.contentView!
@@ -21,6 +20,7 @@ func sunPixels() -> Data {
     view.cacheDisplay(in: area, to: rep)
     return rep.tiffRepresentation!
 }
+/// 패널 위쪽에서 y만큼 내려온 곳을 실제로 누른다.
 func click(x: CGFloat = 160, y: CGFloat) {
     for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
         let point = NSPoint(x: x, y: app.panel.frame.height - y)
@@ -29,6 +29,7 @@ func click(x: CGFloat = 160, y: CGFloat) {
     }
 }
 func wait(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
+func asked() async { await wait(0.1); while app.asking { await wait(0.05) } }
 func settle() async { await wait(0.2); while app.busy { await wait(0.05) } }
 func fake(_ name: String, _ text: String) { try! text.write(toFile: stateFolder + name, atomically: true, encoding: .utf8) }
 func pixels() -> Data? { app.item.button?.image?.tiffRepresentation }
@@ -58,6 +59,9 @@ Task {
         all += texts()
         ok("켜졌을 때 영어로 보인다", app.state == .on && app.model.subtitle == "Just turned on")
         ok("한글이 섞이지 않는다", !all.contains { ("가"..."힣").contains($0) })
+        var quits = 0; app.terminate = { quits += 1 }
+        answer = .alertThirdButtonReturn; app.quit(); await asked()
+        ok("종료할 때 영어로 묻는다", alerts.count == 1 && alerts[0].contains(Text.quitTitle) && !alerts[0].contains { ("가"..."힣").contains($0) } && quits == 0)
         app.turnOff(); await settle()
         ok("영어로도 끌 수 있다", app.state == .off)
         UserDefaults.standard.removeObject(forKey: "untilDone")
@@ -151,6 +155,25 @@ Task {
     app.refresh(); await wait(0.1)
     app.turnOn(); await settle(); await wait(1.5)
     ok("읽던 옛 상태가 새 상태를 덮지 않는다", app.state == .on)
+
+    // 켜 둔 채 종료하기
+    try? FileManager.default.removeItem(atPath: stateFolder + "slow")
+    var quits = 0; app.terminate = { quits += 1 }
+    alerts = []; answer = .alertThirdButtonReturn
+    app.quit(); app.quit(); await asked()
+    ok("켜져 있으면 한 번만 묻고, 취소하면 켜진 채 남는다", alerts.count == 1 && alerts[0].contains(Text.quitTitle) && quits == 0 && app.state == .on)
+    answer = .alertSecondButtonReturn; app.quit(); await asked()
+    ok("켠 채 종료하면 끄지 않는다", quits == 1 && numbers("active").count == 3)
+    answer = .alertFirstButtonReturn; fake("stuck", ""); app.quit(); await asked()
+    ok("끄지 못하면 알리고 종료하지 않는다", quits == 1 && alerts.last!.contains(Text.turnOffFailed))
+    try! FileManager.default.removeItem(atPath: stateFolder + "stuck")
+    app.quit(); await asked()
+    ok("끄고 종료하면 끈 뒤에 종료한다", quits == 2 && numbers("active").isEmpty && app.state == .off)
+    alerts = []; app.quit(); await asked()
+    ok("꺼져 있으면 묻지 않고 종료한다", quits == 3 && alerts.isEmpty)
+    fake("active", "14400 20 \(Date().timeIntervalSince1970)"); answer = .alertThirdButtonReturn
+    app.quit(); await asked()
+    ok("밖에서 방금 켰어도 묻는다", quits == 3 && alerts.count == 1)
 
     print(fails == 0 ? "모두 통과" : "\(fails)개 실패")
     exit(fails == 0 ? 0 : 1)
