@@ -1,3 +1,5 @@
+![BatteryZoo: Lid down. Eyes open.](images/thumbnail-en.png)
+
 # BatteryZoo
 
 **English** · [한국어](README.ko.md)

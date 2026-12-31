@@ -1,3 +1,5 @@
+![BatteryZoo: 덮어도 안 자쥬~ 배터리쥬!](images/thumbnail-ko.png)
+
 # BatteryZoo
 
 [English](README.md) · **한국어**
