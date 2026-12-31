@@ -63,6 +63,20 @@ enum Text {
         return t("\(duration(minutes)) 뒤 또는 배터리 \(floor)%에서 꺼집니다", "Turns off in \(duration(minutes)) or at \(floor)% battery")
     }
 
+    static func lastOff(_ date: Date, reason: String, value: Int) -> String? {
+        let format = DateFormatter()
+        format.locale = Locale(identifier: korean ? "ko_KR" : "en_US")
+        format.setLocalizedDateFormatFromTemplate(Calendar.current.isDateInToday(date) ? "jmm" : "MMMdjmm")
+        let at = format.string(from: date)
+        switch reason {
+        case "done": return t("\(at)에 작업이 끝나서 꺼졌습니다", "Turned off because work was done (\(at))")
+        case "battery": return t("\(at)에 배터리가 \(value)% 이하가 되어 꺼졌습니다", "Turned off at \(value)% battery (\(at))")
+        case "time": return t("\(at)에 충전기를 뺀 지 \(duration(value / 60))이 지나 꺼졌습니다", "Turned off \(duration(value / 60)) after unplugging (\(at))")
+        case "manual": return t("\(at)에 직접 껐습니다", "You turned it off (\(at))")
+        default: return nil
+        }
+    }
+
     static func duration(_ minutes: Int) -> String {
         let hours = minutes / 60, rest = minutes % 60
         if hours == 0 { return t("\(rest)분", "\(rest) min") }

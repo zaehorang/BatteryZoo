@@ -16,6 +16,7 @@ It also comes with a skill, so you can turn it on and off by asking your coding 
 - While plugged in, it stays on until you turn it off.
 - After you unplug, it turns itself off after 4 hours, or sooner if the battery reaches 20%.
 - Switch on **Turn off when work is done** and it turns off once Claude Code and Codex on this Mac have both been idle for 3 minutes. If the lid is closed, the Mac then goes to sleep. It does not change the settings of either tool.
+- After it turns off, the menu shows when and why: work was done, the battery or time limit was reached, or you turned it off. If the reason is unknown, it shows nothing.
 - If you quit the app while it is on, it asks whether to turn it off first. If you choose **Quit and Leave On**, your Mac keeps staying awake without the app. Logging out or shutting down does not ask.
 
 > **Do not put your Mac in a bag while this is on.** It keeps running with the lid closed and can get hot, and nothing turns it off based on temperature.

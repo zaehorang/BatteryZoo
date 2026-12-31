@@ -25,6 +25,13 @@ func numbers(_ file: String) -> [Double] {
     return text.split(whereSeparator: \.isWhitespace).compactMap { Double($0) }
 }
 
+/// 마지막으로 꺼진 시각과 이유. 스크립트가 이유를 모르면 적지 않으므로 nil이다.
+func lastOff() -> String? {
+    let parts = ((try? String(contentsOfFile: stateFolder + "last-off", encoding: .utf8)) ?? "").split(whereSeparator: \.isWhitespace)
+    guard parts.count >= 2, let at = Double(parts[0]) else { return nil }
+    return Text.lastOff(Date(timeIntervalSince1970: at), reason: String(parts[1]), value: parts.count > 2 ? Int(parts[2]) ?? 0 : 0)
+}
+
 /// 동물의 남은 힘(0...1). 충전 중이면 1이고, 배터리로는 남은 시간과 배터리 중 먼저 바닥날 쪽을 따른다.
 func keepAwakeEnergy(status: String) -> Double {
     let active = numbers("active")  // 초, 배터리 하한, 켠 시각(epoch)
@@ -119,6 +126,7 @@ final class App: NSObject, NSApplicationDelegate {
         }
         // 켜져 있으면 실제 상태를, 꺼져 있으면 다음에 켤 때 쓸 선택을 보여 준다.
         model.untilDone = on ? lines.contains { $0.hasPrefix(Text.untilDonePrefix) } : UserDefaults.standard.bool(forKey: "untilDone")
+        model.lastOff = lastOff()
         model.sawWork = !numbers("until-done").isEmpty
         energy = keepAwakeEnergy(status: status)
         let title = on ? "\(Text.on), \(Text.on(minutes: model.minutesOn))" : off ? Text.off : Text.attention

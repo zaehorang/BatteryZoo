@@ -77,6 +77,21 @@ echo 20 > "$T/charge"; tick
 ok "배터리 하한이 되면 꺼진다" '! on_now'
 run on
 ok "배터리가 이미 하한이면 켜지 않는다" '[ $code != 0 ] && ! on_now'
+last() { cut -d' ' -f2- "$STATE/last-off" 2>/dev/null; }
+reset; run on; run off
+ok "직접 끄면 그렇게 적는다" '[ "$(last)" = manual ] && [[ "$out" == *"직접 껐습니다"* ]]'
+run off
+ok "이미 꺼져 있으면 이유를 바꾸지 않는다" '[ "$(last)" = manual ]'
+echo Battery > "$T/power"; run on; touch -t 202001010000 "$STATE/last-off"; run status
+ok "다시 켜면 지난 이유를 지운다" '[ ! -f "$STATE/last-off" ]'
+echo 20 > "$T/charge"; tick; run status
+ok "배터리 때문에 꺼지면 그렇게 적는다" '[ "$(last)" = "battery 20" ] && [[ "$out" == *"배터리가 20% 이하가 되어"* ]]'
+echo 80 > "$T/charge"; run on 30m; echo $(( $(date +%s) - 1801 )) > "$STATE/unplugged"; tick; run status
+ok "시간 때문에 꺼지면 그렇게 적는다" '[ "$(last)" = "time 1800" ] && [[ "$out" == *"0시간 30분이 지나"* ]]'
+run on; touch -t 202001010000 "$STATE/last-off"; run status; echo 0 > "$T/flag"; echo 10 > "$T/charge"; tick; run status
+ok "밖에서 껐으면 이유를 지어내지 않는다" '[ ! -f "$STATE/last-off" ] && [[ "$out" != *"마지막으로"* ]]'
+reset; run on; echo broken > "$STATE/active"; tick
+ok "상태 파일이 깨져 꺼지면 이유를 적지 않는다" '! on_now && [ ! -f "$STATE/last-off" ]'
 reset; run on; echo Battery > "$T/power"; tick; first=$(cat "$STATE/unplugged"); echo AC > "$T/power"; tick
 ok "다시 충전하면 시간을 처음부터 센다" '[ -n "$first" ] && [ ! -f "$STATE/unplugged" ] && on_now'
 run off
@@ -99,6 +114,7 @@ claude 1 busy; tick; claude 1 idle; tick
 ok "작업이 끝나도 3분은 기다린다" 'on_now && [ -s "$STATE/until-done" ]'
 rest; tick
 ok "충전 중이어도 작업이 끝나고 3분이 지나면 꺼진다" '! on_now && [ ! -f "$STATE/until-done" ] && [ ! -f "$T/loaded" ]'
+ok "작업이 끝나 꺼지면 그렇게 적는다" '[ "$(last)" = done ]'
 reset; run on 2h 30 --until-done; claude 1 waiting; rest; tick
 ok "Claude가 답을 기다리면 켜 둔다" 'on_now && grep -q "^7200 30 " "$STATE/active"'
 rm "$T/procs/1"; rest; tick

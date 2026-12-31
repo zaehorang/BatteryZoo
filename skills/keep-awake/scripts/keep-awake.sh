@@ -9,6 +9,7 @@ STATE="$HOME/.local/state/keep-awake"
 ACTIVE="$STATE/active"    # "배터리로 버틸 시간(초) 배터리하한 켠시각(epoch)"
 UNPLUGGED="$STATE/unplugged"    # 충전기를 뺀 시각(epoch). 충전 중에는 없다.
 UNTIL_DONE="$STATE/until-done"    # 있으면 작업이 끝날 때 끈다. 작업을 마지막으로 본 시각(epoch), 아직 못 봤으면 빈 파일.
+LAST_OFF="$STATE/last-off"    # 마지막으로 꺼진 "시각(epoch) 이유 값". 이유는 done, battery(하한%), time(초), manual. 모르면 적지 않는다.
 UNSURE=60    # 알아볼 수 없는 Codex 기록은 마지막으로 바뀐 뒤 이만큼(분) 작업 중으로 본다. 영영 켜져 있지 않게 한다.
 GRACE=180    # 작업이 이만큼(초) 계속 안 보이면 끝난 것으로 본다. 이어지는 작업 사이에 꺼지지 않게 한다.
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
@@ -119,22 +120,39 @@ work_done() {
   read -r seen 2>/dev/null < "$UNTIL_DONE" && [[ "$seen" =~ ^[0-9]+$ ]] && [ "$(date +%s)" -ge $(( seen + GRACE )) ]
 }
 
+# 끌 때가 됐는지 보고, 그 이유를 REASON에 둔다.
 expired() {
   local span floor started since
+  REASON=
   read -r span floor started 2>/dev/null < "$ACTIVE" || return 0
   [[ "$span" =~ ^[0-9]+$ && "$floor" =~ ^[0-9]+$ && "$started" =~ ^[0-9]+$ ]] || return 0
-  work_done && return 0
+  work_done && { REASON=done; return 0; }
   on_battery || return 1
-  [[ "$(/usr/bin/pmset -g batt)" =~ ([0-9]+)% ]] && [ "${BASH_REMATCH[1]}" -le "$floor" ] && return 0
+  [[ "$(/usr/bin/pmset -g batt)" =~ ([0-9]+)% ]] && [ "${BASH_REMATCH[1]}" -le "$floor" ] && { REASON="battery $floor"; return 0; }
   read -r since 2>/dev/null < "$UNPLUGGED" || return 1
-  [ "$(date +%s)" -ge $(( since + span )) ]
+  [ "$(date +%s)" -ge $(( since + span )) ] && REASON="time $span"
+}
+
+last_off() {
+  local at reason value
+  read -r at reason value 2>/dev/null < "$LAST_OFF" || return 0
+  at=$(date -r "$at" '+%m/%d %H:%M')
+  case "$reason" in
+    done) say "마지막으로 꺼진 이유: ${at}에 작업이 끝나서 꺼졌습니다." "Last turned off: ${at}, because work was done." ;;
+    battery) say "마지막으로 꺼진 이유: ${at}에 배터리가 ${value}% 이하가 되어 꺼졌습니다." "Last turned off: ${at}, because the battery reached ${value}%." ;;
+    time) value=$(say "$(( value / 3600 ))시간 $(( value % 3600 / 60 ))분" "$(( value / 3600 ))h $(( value % 3600 / 60 ))m")
+      say "마지막으로 꺼진 이유: ${at}에 충전기를 뺀 지 ${value}이 지나 꺼졌습니다." "Last turned off: ${at}, ${value} after unplugging." ;;
+    manual) say "마지막으로 꺼진 이유: ${at}에 직접 껐습니다." "Last turned off: ${at}, by you." ;;
+  esac
 }
 
 tick() {
   [ -f "$ACTIVE" ] && { track_power; track_work; }
   expired || return 0
   if [ "$(flag)" = 1 ]; then
+    local reason=$REASON
     set_flag 0 || return 1    # 실패하면 30초 뒤 다시 시도한다.
+    if [ -n "$reason" ]; then echo "$(date +%s) $reason" > "$LAST_OFF"; else rm -f "$LAST_OFF"; fi
     sleep_if_closed
   fi
   expired || return 0         # 그사이 다시 켰으면 그대로 둔다.
@@ -144,6 +162,7 @@ tick() {
 
 status() {
   local span floor started since limit
+  [ "$LAST_OFF" -ot "$ACTIVE" ] && rm -f "$LAST_OFF"    # 다시 켠 뒤에는 지난 이유다. 밖에서 끄면 이유를 모른다.
   if [ "$(flag)" = 1 ] && loaded && read -r span floor started 2>/dev/null < "$ACTIVE"; then
     limit=$(say "$(( span / 3600 ))시간 $(( span % 3600 / 60 ))분" "$(( span / 3600 ))h $(( span % 3600 / 60 ))m")
     if on_battery; then
@@ -171,6 +190,7 @@ status() {
       "Warning: Keep-awake is on, but automatic turn-off is not working. Turn it off with off."
   else
     say "꺼짐: 외장 모니터 없이 덮으면 잠듭니다." "Off: The Mac sleeps when you close the lid without an external display."
+    last_off
   fi
   /usr/bin/pmset -g batt | sed -n '1p;2p'
 }
@@ -216,6 +236,7 @@ off() {
   if [ "$(flag)" = 1 ]; then
     set_flag 0 || die "$(say "끄지 못했습니다. 터미널에서 sudo pmset -a disablesleep 0 을 실행하세요." "Could not turn off. Run sudo pmset -a disablesleep 0 in Terminal.")"
     rm -f "$ACTIVE" "$UNPLUGGED" "$UNTIL_DONE"; unload_agent
+    mkdir -p "$STATE" && echo "$(date +%s) manual" > "$LAST_OFF"
     status
     sleep_if_closed
   else

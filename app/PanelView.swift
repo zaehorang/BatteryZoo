@@ -16,6 +16,7 @@ import SwiftUI
     var scene: (motion: Motion, start: Date)?    // 켜고 끌 때의 큰 움직임
     var untilDone = false
     var sawWork = false         // 켠 뒤에 작업을 봤다. 그래야 작업이 끝날 때 꺼진다.
+    var lastOff: String?        // 마지막으로 꺼진 시각과 이유
     var motionOff = false
     var reduceMotion = false
     var openAtLogin = false
@@ -33,7 +34,7 @@ import SwiftUI
     var ruleText: String {
         if state == nil { return " " }
         if state == .unknown { return problem }
-        if state == .off { return Text.ruleOff }
+        if state == .off { return [lastOff, Text.ruleOff].compactMap(\.self).joined(separator: "\n") }
         return switch rule {
         case .charging: !untilDone ? Text.ruleCharging : sawWork ? Text.ruleWork : Text.ruleWaiting
         case .battery(let left, let floor): Text.ruleBattery(minutes: Int(max(0, left) / 60), floor: floor, untilDone: untilDone)

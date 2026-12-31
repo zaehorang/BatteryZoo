@@ -64,6 +64,10 @@ Task {
         ok("종료할 때 영어로 묻는다", alerts.count == 1 && alerts[0].contains(Text.quitTitle) && !alerts[0].contains { ("가"..."힣").contains($0) } && quits == 0)
         app.turnOff(); await settle()
         ok("영어로도 끌 수 있다", app.state == .off)
+        for reason in ["manual", "done", "battery 20", "time 14400"] {
+            fake("last-off", "\(Date().timeIntervalSince1970) \(reason)"); app.render()
+            ok("영어로 꺼진 이유를 보여 준다: \(app.model.lastOff ?? "없음")", app.model.lastOff != nil && !app.model.ruleText.contains { ("가"..."힣").contains($0) })
+        }
         UserDefaults.standard.removeObject(forKey: "untilDone")
         exit(fails == 0 ? 0 : 1)
     }
@@ -143,6 +147,12 @@ Task {
 
     app.turnOff(); await settle()
     ok("끄면 하품하며 잠든다", app.state == .off && app.animation != nil)
+    for (reason, words) in [("manual", "직접"), ("done", "작업이 끝나서"), ("battery 20", "20%"), ("time 14400", "4시간")] {
+        fake("last-off", "\(Date().timeIntervalSince1970) \(reason)"); app.render()
+        ok("꺼진 이유를 보여 준다: \(app.model.lastOff ?? "없음")", app.model.ruleText.contains(words) && app.model.ruleText.hasSuffix(Text.ruleOff))
+    }
+    fake("last-off", "\(Date().timeIntervalSince1970) other"); app.render()
+    ok("모르는 이유는 보여 주지 않는다", app.model.ruleText == Text.ruleOff)
     await wait(4.4)
     ok("잠든 그림은 메뉴 막대 색을 따른다", app.animation == nil && app.item.button?.image?.isTemplate == true)
     app.setUntilDone(true); app.turnOn(); await settle()
