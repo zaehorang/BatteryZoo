@@ -1,5 +1,6 @@
 // 메뉴 막대에 잠자기 방지 상태를 보여 주고 켜고 끈다. 실제 동작은 모두 keep-awake.sh가 한다.
 import AppKit
+import SwiftUI
 import ServiceManagement
 
 nonisolated let script = Bundle.main.path(forResource: "keep-awake", ofType: "sh")!
@@ -33,64 +34,57 @@ func keepAwakeEnergy(status: String) -> Double {
     return min(1, max(0, min(timeLeft * 1.5, (charge - active[1]) / 30)))
 }
 
-func elapsed() -> String? {
-    let active = numbers("active")
-    guard active.count == 3 else { return nil }
-    let minutes = max(0, Int(Date().timeIntervalSince1970 - active[2]) / 60)
-    return Text.duration(minutes: minutes)
-}
-
-final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-    var busy = false
+final class App: NSObject, NSApplicationDelegate {
     enum State { case on, off, unknown }
-    var state: State?
-    var status: String?    // 마지막으로 읽은 상태. 메뉴는 이것으로 바로 연다.
+    let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    let model = PanelModel()
+    lazy var panel = Panel(PanelView(app: self, model: model))
+    var busy: Bool { get { model.busy } set { model.busy = newValue } }
+    var state: State? { get { model.state } set { model.state = newValue } }
+    var energy: Double { get { model.energy } set { model.energy = newValue } }
+    var status: String?    // 마지막으로 읽은 상태. 패널은 이것으로 바로 연다.
     var reading: Task<Void, Never>?
-    var energy = 1.0
     var animation: Timer?
     var lastMotion = Date()
-    let animalMenu = NSMenu()
-    let animalItem = NSMenuItem(title: Text.animal, action: nil, keyEquivalent: "")
-    var animalMenuOpen = false
     var appearanceObserver: NSKeyValueObservation?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let menu = NSMenu()
-        menu.autoenablesItems = false
-        menu.delegate = self
-        item.menu = menu
-        animalMenu.autoenablesItems = false
-        animalMenu.delegate = self
-        for animal in Animal.all {
-            let entry = NSMenuItem(title: animal.name, action: #selector(pickAnimal), keyEquivalent: "")
-            entry.target = self
-            entry.image = animal.asleep()
-            entry.representedObject = animal.id
-            animalMenu.addItem(entry)
-        }
-        animalItem.submenu = animalMenu
+        item.button?.target = self
+        item.button?.action = #selector(togglePanel)
+        item.button?.sendAction(on: [.leftMouseDown, .rightMouseDown])    // 손을 떼기 전에 연다.
         appearanceObserver = item.button?.observe(\.effectiveAppearance) { [weak self] _, _ in
             MainActor.assumeIsolated { self?.redraw() }
         }
+        panel.onClose = { [model] in model.isOpen = false }
         render()
         refresh()
         let timer = Timer(timeInterval: 10, target: self, selector: #selector(tick), userInfo: nil, repeats: true)
         RunLoop.main.add(timer, forMode: .common)
     }
 
-    // 상태를 읽는 동안 메뉴가 늦게 뜨지 않도록 아는 상태로 먼저 열고, 바뀐 것이 있으면 열린 채로 고친다.
-    func menuNeedsUpdate(_ menu: NSMenu) { if menu === item.menu { render(); refresh() } }
-    func menuWillOpen(_ menu: NSMenu) { if menu === animalMenu { animalMenuOpen = true } }
-    func menuDidClose(_ menu: NSMenu) { if menu === animalMenu { animalMenuOpen = false } }
+    // 상태를 읽는 동안 늦게 뜨지 않도록 아는 상태로 먼저 열고, 바뀐 것이 있으면 열린 채로 고친다.
+    @objc func togglePanel() {
+        guard !panel.isVisible, let button = item.button else { return panel.close() }
+        model.showsSettings = false
+        render()
+        model.isOpen = true
+        panel.open(under: button)
+        model.isOpen = panel.isVisible
+        refresh()
+    }
+
+    func openSettings() {
+        model.openAtLogin = SMAppService.mainApp.status == .enabled
+        model.showsSettings = true
+    }
 
     var animal: Animal {
         let id = UserDefaults.standard.string(forKey: "animal")
         return Animal.all.first { $0.id == id } ?? Animal.all[0]
     }
 
-    @objc func pickAnimal(_ entry: NSMenuItem) {
-        UserDefaults.standard.set(entry.representedObject, forKey: "animal")
+    func pick(_ animal: Animal) {
+        UserDefaults.standard.set(animal.id, forKey: "animal")
         render()
         if state == .on { play(.turningOn) } else { showStill() }
     }
@@ -107,61 +101,29 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func render() {
-        guard !busy, let menu = item.menu else { return }
-        guard let status else {
-            menu.removeAllItems()
-            add(Text.checking, nil)
-            menu.addItem(.separator())
-            add(Text.quit, #selector(quit))
-            return
-        }
+        model.animal = animal
+        model.motionOff = motionOff
+        model.reduceMotion = reduceMotion
+        guard !busy, let status else { return }
         let lines = status.split(separator: "\n").map(String.init)
         let line = lines.first ?? Text.unreadable
-        let untilDone = lines.first { $0.hasPrefix(Text.untilDonePrefix) }
         let on = line.hasPrefix(Text.onPrefix), off = line.hasPrefix(Text.offPrefix)
-        let title = on ? Text.on(for: elapsed()) : off ? Text.off : Text.attention
+        let active = numbers("active")    // 초, 배터리 하한, 켠 시각(epoch)
+        let now = Date().timeIntervalSince1970
+        model.problem = line.hasPrefix(Text.warningPrefix) ? Text.noAutoOff : line
+        model.minutesOn = active.count == 3 ? max(0, Int(now - active[2]) / 60) : nil
+        model.rule = .charging
+        if status.contains("Battery Power"), active.count == 3 {
+            model.rule = .battery(secondsLeft: (numbers("unplugged").first ?? now) + active[0] - now, floor: Int(active[1]))
+        }
+        // 켜져 있으면 실제 상태를, 꺼져 있으면 다음에 켤 때 쓸 선택을 보여 준다.
+        model.untilDone = on ? lines.contains { $0.hasPrefix(Text.untilDonePrefix) } : UserDefaults.standard.bool(forKey: "untilDone")
         energy = keepAwakeEnergy(status: status)
+        let title = on ? "\(Text.on), \(Text.on(minutes: model.minutesOn))" : off ? Text.off : Text.attention
         let label = "\(Text.keepAwake): \(title)"
         item.button?.toolTip = label
         item.button?.setAccessibilityLabel(label)
         show(on ? .on : off ? .off : .unknown)
-        let selected = animal.id
-        for entry in animalMenu.items { entry.state = entry.representedObject as? String == selected ? .on : .off }
-
-        guard !animalMenuOpen else { return }  // 다시 만들면 고르던 하위 메뉴가 닫힌다.
-        menu.removeAllItems()
-        menu.addItem(.sectionHeader(title: Text.keepAwake))
-        add(title, nil)
-        let detail = on || off ? String(line.drop { $0 != ":" }.dropFirst(2)) : line
-        for sentence in detail.components(separatedBy: ". ") { add(sentence, nil) }
-        if let untilDone { add(String(untilDone.drop { $0 != ":" }.dropFirst(2)), nil) }
-        menu.addItem(.separator())
-        if !on {
-            add(Text.turnOn, #selector(turnOn))
-            add(Text.turnOnUntilDone, #selector(turnOnUntilDone))
-        }
-        if !off { add(Text.turnOff, #selector(turnOff)) }
-        if on {
-            let entry = add(Text.turnOffWhenDone, #selector(toggleUntilDone))
-            entry.state = untilDone == nil ? .off : .on
-        }
-        menu.addItem(.separator())
-        animalItem.isEnabled = true
-        menu.addItem(animalItem)
-        let motion = add(reduceMotion ? Text.animateReduced : Text.animate, reduceMotion ? nil : #selector(toggleMotion))
-        motion.state = motionOff || reduceMotion ? .off : .on
-        add(Text.openAtLogin, #selector(toggleLogin)).state = SMAppService.mainApp.status == .enabled ? .on : .off
-        add(Text.uninstall, #selector(uninstall))
-        add(Text.quit, #selector(quit))
-    }
-
-    @discardableResult
-    func add(_ title: String, _ action: Selector?) -> NSMenuItem {
-        let entry = NSMenuItem(title: title, action: action, keyEquivalent: "")
-        entry.target = self
-        entry.isEnabled = action != nil
-        item.menu?.addItem(entry)
-        return entry
     }
 
     func symbol(_ name: String) -> NSImage? { NSImage(systemSymbolName: name, accessibilityDescription: nil) }
@@ -171,8 +133,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var motionOff: Bool { UserDefaults.standard.bool(forKey: "motionOff") }
     var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
-    @objc func toggleMotion() {
+    func toggleMotion() {
         UserDefaults.standard.set(!motionOff, forKey: "motionOff")
+        model.motionOff = motionOff
         if motionOff { showStill() } else if state == .on { play(.awake(energy: energy)) }
     }
 
@@ -195,6 +158,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func play(_ motion: Motion) {
         lastMotion = Date()
+        if case .awake = motion {} else { model.scene = (motion, Date()) }
         guard !motionOff, !reduceMotion, CGDisplayIsAsleep(CGMainDisplayID()) == 0 else { return showStill() }
         animation?.invalidate()
         let start = Date()
@@ -229,20 +193,23 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // 켜짐 그림은 template이 아니라서 메뉴 막대의 밝기가 바뀌면 다시 그린다. 움직이는 중에는 다음 장이 알아서 맞춘다.
     func redraw() { if state == .on, animation == nil, !busy { showStill() } }
 
-    @objc func turnOn() { change(["on"]) }
-    @objc func turnOnUntilDone() { change(["on", "--until-done"]) }
-    @objc func turnOff() { change(["off"]) }
-    @objc func toggleUntilDone(_ entry: NSMenuItem) { change(entry.state == .on ? ["until-done", "off"] : ["until-done"]) }
-    @objc func quit() { NSApp.terminate(nil) }
+    func turnOn() { change(["on"] + (model.untilDone ? ["--until-done"] : [])) }
+    func turnOff() { change(["off"]) }
+    func setUntilDone(_ wanted: Bool) {
+        UserDefaults.standard.set(wanted, forKey: "untilDone")
+        if state == .on { change(wanted ? ["until-done"] : ["until-done", "off"]) } else { model.untilDone = wanted }
+    }
+    func quit() { NSApp.terminate(nil) }
 
-    @objc func toggleLogin() {
+    func toggleLogin() {
         let login = SMAppService.mainApp
         do { if login.status == .enabled { try login.unregister() } else { try login.register() } }
         catch { alert(Text.openAtLoginFailed, error.localizedDescription) }
+        model.openAtLogin = login.status == .enabled
     }
 
     // 앱만 지우면 켜 둔 상태와 암호 없이 켜는 허용이 맥에 남는다.
-    @objc func uninstall() {
+    func uninstall() {
         guard !busy, alert(Text.uninstallTitle,
                            Text.uninstallDetail,
                            confirm: Text.uninstallConfirm) else { return }
@@ -280,7 +247,6 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         animation = nil
         item.button?.image = symbol("hourglass")
         item.button?.toolTip = Text.working
-        item.menu?.items.forEach { $0.isEnabled = false }
         let (result, new) = await Task.detached { (run(command), run(["status"]).output) }.value
         busy = false
         status = new
@@ -298,6 +264,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             alert.addButton(withTitle: confirm)
             alert.addButton(withTitle: Text.cancel)
         }
+        panel.close()
         NSApp.activate()
         return alert.runModal() == .alertFirstButtonReturn
     }

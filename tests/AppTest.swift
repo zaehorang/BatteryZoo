@@ -1,4 +1,4 @@
-// 가짜 keep-awake.sh를 넣은 앱을 실제로 띄워 메뉴와 움직임을 시험한다. app-test.sh가 실행한다.
+// 가짜 keep-awake.sh를 넣은 앱을 실제로 띄워 패널과 움직임을 시험한다. app-test.sh가 실행한다.
 import AppKit
 
 let app = App()
@@ -12,18 +12,22 @@ func ok(_ name: String, _ passed: Bool) {
     print(passed ? "ok  " : "FAIL", name)
     if !passed { fails += 1 }
 }
-func entry(_ title: String) -> NSMenuItem? { app.item.menu?.items.first { $0.title.hasPrefix(title) } }
-func click(_ title: String) {
-    guard let entry = entry(title), entry.isEnabled, let action = entry.action else { return ok("메뉴에 \(title)", false) }
-    NSApp.sendAction(action, to: entry.target, from: entry)
+/// 패널 위쪽에서 y만큼 내려온 곳을 실제로 누른다.
+func click(x: CGFloat = 160, y: CGFloat) {
+    for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+        let point = NSPoint(x: x, y: app.panel.frame.height - y)
+        app.panel.sendEvent(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                               windowNumber: app.panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!)
+    }
 }
 func wait(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
 func settle() async { await wait(0.2); while app.busy { await wait(0.05) } }
 func fake(_ name: String, _ text: String) { try! text.write(toFile: stateFolder + name, atomically: true, encoding: .utf8) }
 func pixels() -> Data? { app.item.button?.image?.tiffRepresentation }
 
-func texts() -> String { (app.item.menu!.items + app.animalMenu.items).map(\.title).joined() + (app.item.button?.toolTip ?? "") }
-func english() -> Bool { !texts().contains { ("가"..."힣").contains($0) } }
+func texts() -> String {
+    [app.model.subtitle, app.model.ruleText, app.item.button?.toolTip ?? "", Animal.all.map(\.name).joined()].joined(separator: " ")
+}
 
 // 알림창이 뜨면 기록하고 answer로 닫는다.
 let closer = Timer(timeInterval: 0.1, repeats: true) { _ in
@@ -40,21 +44,37 @@ Task {
     await wait(0.5)
     if !korean {    // 영어로 띄웠을 때는 글만 본다.
         fake("allowed", "")
-        ok("꺼졌을 때 메뉴가 영어다", app.state == .off && entry("Turn On") != nil && english())
-        click("Turn On Until Claude and Codex Finish"); await settle()
-        ok("켜졌을 때 메뉴가 영어다", app.state == .on && entry("On for 0m") != nil && entry("Waiting for work") != nil && english())
-        click("Turn Off"); await settle()
+        var all = texts()
+        ok("꺼졌을 때 영어로 보인다", app.state == .off && app.model.subtitle == "Off")
+        app.setUntilDone(true); app.turnOn(); await settle()
+        all += texts()
+        ok("켜졌을 때 영어로 보인다", app.state == .on && app.model.subtitle == "Just turned on")
+        ok("한글이 섞이지 않는다", !all.contains { ("가"..."힣").contains($0) })
+        app.turnOff(); await settle()
         ok("영어로도 끌 수 있다", app.state == .off)
+        UserDefaults.standard.removeObject(forKey: "untilDone")
         exit(fails == 0 ? 0 : 1)
     }
-    ok("꺼짐으로 시작한다", app.state == .off && entry("켜기") != nil && entry("끄기") == nil)
-    ok("동물 11마리를 고를 수 있다", app.animalMenu.items.count == 11)
+    ok("꺼짐으로 시작한다", app.state == .off && app.model.subtitle == "꺼짐")
+    ok("동물 11마리를 고를 수 있다", Animal.all.count == 11)
+
+    app.togglePanel()
+    ok("아이콘을 누르면 패널이 열린다", app.panel.isVisible && app.model.isOpen)
+    await wait(0.3)
+    let height = app.panel.frame.height
+    click(x: 60, y: height - 28); await wait(0.3)
+    ok("설정 단추를 누르면 설정 화면으로 바뀐다", app.model.showsSettings && app.panel.frame.height < height)
+    click(x: 22, y: 28); await wait(0.3)
+    ok("뒤로 돌아온다", !app.model.showsSettings && app.panel.frame.height == height)
+    app.panel.cancelOperation(nil)
+    ok("Esc로 닫힌다", !app.panel.isVisible && !app.model.isOpen)
+    await wait(0.3); app.togglePanel(); await wait(0.3)
 
     answer = .alertSecondButtonReturn
-    click("켜기"); await settle()
+    click(x: 268, y: 12 + 12 + 124 - 13 + 15 + 14 + 20); await settle()
     ok("허용이 없으면 묻고, 취소하면 켜지 않는다", alerts.count == 1 && app.state == .off)
     answer = .alertFirstButtonReturn
-    click("켜기"); await settle()
+    app.turnOn(); await settle()
     ok("계속을 누르면 설정하고 켠다", alerts.count == 2 && app.state == .on)
     ok("켤 때 움직인다", app.animation != nil)
     let first = pixels(); await wait(1)
@@ -62,11 +82,11 @@ Task {
     await wait(2.2)
     ok("움직임이 끝나면 멈춘다", app.animation == nil)
 
-    ok("작업이 끝나면 끄기는 처음에 꺼져 있다", entry("Claude·Codex 작업이 끝나면 끄기")?.state == .off)
-    click("Claude·Codex 작업이 끝나면 끄기"); await settle()
-    ok("고르면 체크되고 안내가 나온다", entry("Claude·Codex 작업이 끝나면 끄기")?.state == .on && entry("작업이 시작되기를") != nil)
-    click("Claude·Codex 작업이 끝나면 끄기"); await settle()
-    ok("다시 누르면 풀린다", entry("Claude·Codex 작업이 끝나면 끄기")?.state == .off)
+    ok("작업이 끝나면 끄기는 처음에 꺼져 있다", !app.model.untilDone)
+    app.setUntilDone(true); await settle()
+    ok("켜진 채로 고르면 바로 적용된다", app.model.untilDone && app.status!.contains(Text.untilDonePrefix))
+    app.setUntilDone(false); await settle()
+    ok("다시 누르면 풀린다", !app.model.untilDone && !app.status!.contains(Text.untilDonePrefix))
 
     let now = Date().timeIntervalSince1970
     let battery = "Now drawing from 'Battery Power'\n 50%; discharging"
@@ -86,32 +106,32 @@ Task {
     app.tick()
     ok("방금 움직였으면 쉰다", app.animation == nil)
 
-    app.pickAnimal(app.animalMenu.items[1]); await wait(0.1)
+    app.pick(Animal.all[1]); await wait(0.1)
     ok("동물을 바꾸면 바로 움직여 보여 준다", app.animal.id == "dragon" && app.animation != nil)
-    click("움직이기"); await wait(0.1)
-    ok("움직이기를 끄면 멈춘다", app.animation == nil && entry("동물") != nil)
-    app.render()
-    ok("움직이기 체크가 풀린다", entry("움직이기")?.state == .off)
-    click("움직이기"); app.render()
+    app.toggleMotion(); await wait(0.1)
+    ok("움직이기를 끄면 멈춘다", app.animation == nil && app.model.motionOff)
+    app.toggleMotion()
 
-    click("끄기"); await settle()
+    app.turnOff(); await settle()
     ok("끄면 하품하며 잠든다", app.state == .off && app.animation != nil)
     await wait(4.4)
     ok("잠든 그림은 메뉴 막대 색을 따른다", app.animation == nil && app.item.button?.image?.isTemplate == true)
-    click("Claude·Codex 작업이 끝날 때까지 켜기"); await settle()
-    ok("작업이 끝날 때까지 켤 수 있다", app.state == .on && entry("Claude·Codex 작업이 끝나면 끄기")?.state == .on)
+    app.setUntilDone(true); app.turnOn(); await settle()
+    ok("꺼진 채로 고르면 켤 때 함께 적용된다", app.state == .on && app.status!.contains(Text.untilDonePrefix))
 
     // 상태 확인이 1초 걸려도 메뉴는 바로 열린다.
     fake("slow", ""); try! FileManager.default.removeItem(atPath: stateFolder + "active")
     await app.reading?.value
     let start = Date()
-    app.menuNeedsUpdate(app.item.menu!)
-    ok("상태 확인이 느려도 메뉴를 바로 연다", Date().timeIntervalSince(start) < 0.1 && entry("끄기") != nil)
+    app.togglePanel()
+    let took = Date().timeIntervalSince(start)
+    print("     패널을 여는 데 \(Int(took * 1000))ms")
+    ok("상태 확인이 느려도 패널을 바로 연다", took < 0.3 && app.panel.isVisible && app.state == .on)
     await app.reading?.value
-    ok("밖에서 꺼지면 열린 메뉴도 바뀐다", app.state == .off && entry("켜기") != nil)
+    ok("밖에서 꺼지면 열린 패널도 바뀐다", app.panel.isVisible && app.state == .off && app.model.subtitle == "꺼짐")
     app.refresh(); await wait(0.1)
-    click("켜기"); await settle(); await wait(1.5)
-    ok("읽던 옛 상태가 새 상태를 덮지 않는다", app.state == .on && entry("끄기") != nil)
+    app.turnOn(); await settle(); await wait(1.5)
+    ok("읽던 옛 상태가 새 상태를 덮지 않는다", app.state == .on)
 
     print(fails == 0 ? "모두 통과" : "\(fails)개 실패")
     exit(fails == 0 ? 0 : 1)

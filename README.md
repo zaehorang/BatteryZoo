@@ -12,10 +12,10 @@ It also comes with a skill, so you can turn it on and off by asking your coding 
 
 - When it is on, your animal's eyes light up with flames. When you turn it off, it yawns and falls asleep. Pick from 11 animals, each with its own way of waking up.
 - As the battery or the battery time limit runs down, the flames shrink and the animal starts to nod off.
-- It normally moves only about once a minute. You can turn this off with **Animate** in the menu, and it stays still when Reduce Motion is on in macOS.
+- It normally moves only about once a minute. You can turn this off with **Animate** in Settings, and it stays still when Reduce Motion is on in macOS.
 - While plugged in, it stays on until you turn it off.
 - After you unplug, it turns itself off after 4 hours, or sooner if the battery reaches 20%.
-- Choose **Turn Off When Claude and Codex Finish** and it turns off once Claude Code and Codex on this Mac have both been idle for 3 minutes. If the lid is closed, the Mac then goes to sleep. It does not change the settings of either tool.
+- Switch on **Turn off when work is done** and it turns off once Claude Code and Codex on this Mac have both been idle for 3 minutes. If the lid is closed, the Mac then goes to sleep. It does not change the settings of either tool.
 
 > **Do not put your Mac in a bag while this is on.** It keeps running with the lid closed and can get hot, and nothing turns it off based on temperature.
 
@@ -25,7 +25,7 @@ Requires macOS 14 or later.
 
 1. Download the zip from [Releases](https://github.com/zaehorang/BatteryZoo/releases), unzip it, move `BatteryZoo.app` to your Applications folder, and open it.
 2. The app is not notarized by Apple, so macOS blocks it the first time. Close the warning, go to **System Settings > Privacy & Security**, and click **Open Anyway**. The button is there for about an hour after you try to open the app. ([Apple's guide](https://support.apple.com/guide/mac-help/mh40616/mac))
-3. Click the animal in the menu bar and choose **Turn On**. It asks for an administrator password the first time only.
+3. Click the animal in the menu bar and switch on **Keep awake**. It asks for an administrator password the first time only.
 
 The app is in English and Korean. It follows your Mac's language and uses English for anything other than Korean.
 
@@ -60,7 +60,7 @@ While it is on, it reads Claude Code's session status (`~/.claude/sessions`) and
 
 ## Uninstall
 
-Choose **Remove Settings Before Uninstalling…** in the app menu, then move the app to the Trash. If you only use the skill, run `scripts/keep-awake.sh uninstall`. Deleting just the app leaves the settings above in place.
+Click the animal, open **Settings**, and choose **Remove settings before uninstalling…**, then move the app to the Trash. If you only use the skill, run `scripts/keep-awake.sh uninstall`. Deleting just the app leaves the settings above in place.
 
 If something goes wrong, run `sudo pmset -a disablesleep 0` in Terminal to restore normal sleep.
 
@@ -70,7 +70,7 @@ You need Xcode.
 
 ```bash
 tests/test.sh         # test the script with fake system commands
-tests/app-test.sh     # test the app's menu and motion with a fake script
+tests/app-test.sh     # test the app's panel and motion with a fake script
 app/build.sh          # build/BatteryZoo.app
 app/build.sh images   # redraw the icon and the image above
 ```

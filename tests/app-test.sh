@@ -1,5 +1,5 @@
 #!/bin/bash
-# 앱의 메뉴와 움직임을 시험한다. 가짜 스크립트를 쓰므로 실제 잠자기 설정은 건드리지 않는다.
+# 앱의 패널과 움직임을 시험한다. 가짜 스크립트를 쓰므로 실제 잠자기 설정은 건드리지 않는다.
 # 화면이 켜져 있어야 하고, 약 30초 동안 메뉴 막대에 동물이 하나 더 보인다.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -27,7 +27,7 @@ M
   -c "Add CFBundlePackageType string APPL" -c "Add CFBundleDevelopmentRegion string en" \
   -c "Add CFBundleLocalizations array" -c "Add CFBundleLocalizations:0 string en" -c "Add CFBundleLocalizations:1 string ko" "$APP/Contents/Info.plist" >/dev/null
 cp tests/AppTest.swift "$T/main.swift"
-swiftc -swift-version 6 -default-isolation MainActor app/App.swift app/Text.swift app/Animal.swift app/Motion.swift "$T/main.swift" -o "$APP/Contents/MacOS/Test"
+swiftc -O -swift-version 6 -default-isolation MainActor app/App.swift app/Panel.swift app/PanelView.swift app/StageCard.swift app/Text.swift app/Animal.swift app/Motion.swift "$T/main.swift" -o "$APP/Contents/MacOS/Test"
 export CFFIXED_USER_HOME="$T/home"
 "$APP/Contents/MacOS/Test" -AppleLanguages "(ja)"    # 한국어가 아니면 영어
 rm -f "$S"/*
