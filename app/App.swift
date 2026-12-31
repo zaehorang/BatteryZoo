@@ -80,7 +80,7 @@ final class App: NSObject, NSApplicationDelegate {
 
     var animal: Animal {
         let id = UserDefaults.standard.string(forKey: "animal")
-        return Animal.all.first { $0.id == id } ?? Animal.all[0]
+        return Animal.all.first { $0.id == (id == "pomeranian" ? "dog" : id) } ?? Animal.all[0]    // 포메라니안은 강아지로 바뀌었다
     }
 
     func pick(_ animal: Animal) {

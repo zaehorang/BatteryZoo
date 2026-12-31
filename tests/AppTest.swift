@@ -124,6 +124,9 @@ Task {
 
     app.pick(Animal.all[1]); await wait(0.1)
     ok("동물을 바꾸면 바로 움직여 보여 준다", app.animal.id == "dragon" && app.animation != nil)
+    UserDefaults.standard.set("pomeranian", forKey: "animal")
+    ok("포메라니안을 골라 둔 사람은 강아지를 본다", app.animal.id == "dog")
+    app.pick(Animal.all[1]); await wait(0.1)
     app.toggleMotion(); await wait(0.1)
     ok("움직이기를 끄면 멈춘다", app.animation == nil && app.model.motionOff)
     app.toggleMotion()

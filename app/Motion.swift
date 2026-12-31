@@ -143,11 +143,13 @@ private struct Pose {
         case "fox":
             look = 6.5 * (hold(t, 1.1, 1.25, 1.5, 1.65) - hold(t, 1.6, 1.75, 2.1, 2.3))
             lid = max(lid, 0.3 * hold(t, 1.05, 1.15, 2.1, 2.3))
-        case "pomeranian":
-            let shake = hold(t, 0.95, 1.05, 1.7, 1.9)
-            rotation = 0.16 * shake * sin(t * 38)
-            scaleX += 0.07 * shake
-            scaleY -= 0.03 * shake
+        case "dog":
+            // 고개를 털면 귀가 한 박자 늦게 펄럭인다.
+            let shake = hold(t, 1, 1.15, 1.7, 1.95)
+            rotation = 0.1 * shake * sin(t * 24)
+            small = 1 - 0.08 * shake
+            leftEar += 0.9 * shake * (0.6 + sin(t * 24 - 1))
+            rightEar += 0.9 * shake * (0.6 - sin(t * 24 - 1))
         case "panda":
             spin = ease(t, 0.95, 1.9) * 2 * .pi
             small = 1 - 0.12 * bump(t, 0.9, 1.95)
@@ -189,8 +191,13 @@ private struct Pose {
         case "fox":
             look = 6.5 * (hold(t, 3.8, 4, 4.4, 4.6) - hold(t, 4.5, 4.7, 5, 5.2))
             lid = max(lid, 0.3 * hold(t, 3.8, 3.95, 5, 5.2))
-        case "pomeranian":
-            rotation = 0.24 * (hold(t, 3.9, 4.1, 4.5, 4.7) - hold(t, 4.6, 4.8, 5.1, 5.3))
+        case "dog":
+            // 갸웃하며 한쪽 귀를 든다.
+            let tilt = hold(t, 3.9, 4.15, 4.8, 5.1)
+            rotation = 0.17 * tilt
+            small = 1 - 0.06 * tilt
+            rightEar += 0.9 * tilt + 0.5 * bump(t, 5.2, 5.5)
+            leftEar -= 0.6 * tilt - 0.5 * bump(t, 5.2, 5.5)
         case "panda":
             rotation = 0.2 * sin((t - 3.9) * .pi * 1.4) * hold(t, 3.9, 4.1, 5, 5.3)
             small = 1 - 0.1 * hold(t, 3.8, 4, 5, 5.3)
@@ -268,9 +275,13 @@ private enum Outline {
     static let frog = symmetric(36, 21, [
         [38, 21, 39, 21, 40, 21], [40, 10, 45, 4, 53, 4], [62, 4, 68, 10, 68, 19], [68, 23, 67, 26, 65, 28],
         [69, 32, 70, 37, 70, 43], [70, 57, 55, 66, 36, 66]])
-    static let pomeranian = symmetric(36, 13, [
-        [40, 12, 43, 13, 45, 15], [48, 10, 52, 6, 56, 5], [59, 10, 60, 16, 59, 21], [66, 22, 68, 29, 64, 33],
-        [71, 36, 71, 44, 65, 46], [68, 53, 62, 59, 56, 57], [54, 65, 45, 69, 41, 64], [40, 67, 38, 67, 36, 67]])
+    static let dog = symmetric(36, 12, [
+        [49, 12, 57, 19, 59, 30], [60, 39, 60, 46, 57, 52], [53, 63, 46, 69, 36, 69]])
+    /// 늘어진 오른쪽 귀. (53, 17)에 달려 있다.
+    static let dogEar = svg("M49 14C57 8 65 13 68 24C71 35 73 46 69 50C64 54 60 48 60.5 39C61 29 57 21 49 14Z")
+    /// 이마의 흰 줄에서 주둥이로 이어지는 무늬
+    static let dogBlaze = symmetric(36, 17, [
+        [37.6, 17, 38.3, 18, 38.3, 20], [38.3, 30, 38.3, 36, 41, 42], [47, 44, 51, 48, 51, 53.5], [51, 60.5, 44, 64.5, 36, 64.5]])
     static let owl = symmetric(36, 17, [[45, 17, 54, 13, 62, 5], [67, 14, 67, 26, 67, 38], [67, 57, 54, 67, 36, 67]])
     static let pig = symmetric(36, 15, [
         [41, 15, 45, 15, 48, 17], [54, 11, 61, 9, 67, 10], [68, 18, 66, 25, 62, 31], [64, 35, 65, 39, 65, 43], [65, 58, 52, 67, 36, 67]])
@@ -488,7 +499,7 @@ private struct Pen {
         switch id {
         case "dragon": dragon()
         case "rabbit": rabbit()
-        case "pomeranian": pomeranian()
+        case "dog": dog()
         case "turtle": turtle()
         case "cat": cat()
         case "fox": fox()
@@ -604,15 +615,25 @@ private struct Pen {
         mouth(62, 3.5, 3)
     }
 
-    func pomeranian() {
-        let y: CGFloat = on ? 49 : 45
-        body(Outline.pomeranian)
-        both { eye(23.5, 37, 0.88, $0) }
+    func dog() {
+        body(Outline.dog)
+        if on { cutFill(Outline.dogBlaze) }
+        both { eye(on ? 22.5 : 24, 37, 0.7, $0, half: 5.5) }
         shifted(0, -2 * pose.mouth) {
-            dot(oval(36, y, 4.5, 3.5), 0)
-            if pose.mouth < 0.15 { both { _ in mark(arcPath(36, y + 2, 35, y + 7, 29, y + 6), 3.8) } }
+            fill(oval(36, 48, 6, 4))
+            if pose.mouth < 0.15 { line(svg("M36 50L36 56M28.5 56Q32.5 61 36 56.5Q39.5 61 43.5 56"), 3.6) }
         }
-        mouth(57, 6, 5)
+        if pose.mouth > 0.04 { fill(oval(36, 57 + 2.4 * pose.mouth, 3.5 + 3 * pose.mouth, 5 * pose.mouth)) }
+        // 귀는 켜져도 꺼져도 짙은 면이라 늘어진 모양이 그대로 보인다.
+        both { mirrored in
+            isolated {
+                c.translateBy(x: 53, y: 17)
+                c.rotate(by: -0.1 * (mirrored ? pose.rightEar : pose.leftEar))
+                c.translateBy(x: -53, y: -17)
+                if on { cutFill(Outline.dogEar, 8) }
+                fill(Outline.dogEar)
+            }
+        }
     }
 
     func panda() {
