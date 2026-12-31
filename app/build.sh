@@ -31,6 +31,7 @@ fi
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp -R fonts "$APP/Contents/Resources/Fonts"
 cp AppIcon.icns ../skills/keep-awake/scripts/keep-awake.sh "$APP/Contents/Resources/"
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -47,11 +48,12 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <key>CFBundleLocalizations</key><array><string>en</string><string>ko</string></array>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSUIElement</key><true/>
+<key>ATSApplicationFontsPath</key><string>Fonts</string>
 </dict></plist>
 PLIST
 for ARCH in arm64 x86_64; do
   swiftc -O -swift-version 6 -default-isolation MainActor -target $ARCH-apple-macosx14.0 \
-    main.swift App.swift Text.swift Animal.swift Motion.swift -o "$OUT/$NAME-$ARCH"
+    main.swift App.swift Panel.swift PanelView.swift Text.swift Animal.swift Motion.swift -o "$OUT/$NAME-$ARCH"
 done
 lipo -create "$OUT/$NAME"-{arm64,x86_64} -output "$APP/Contents/MacOS/$NAME"
 rm "$OUT/$NAME"-{arm64,x86_64}

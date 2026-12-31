@@ -25,7 +25,11 @@ enum Motion {
 extension Animal {
     /// 움직임의 한 장. turningOn과 turningOff는 끝나면 마지막 장에 멈추고 awake는 되풀이한다.
     func frame(_ motion: Motion, at seconds: Double, dark: Bool, size: CGFloat = 18) -> NSImage {
-        image(Pose(id, motion, seconds), dark ? .white : .black, size)
+        frame(motion, at: seconds, ink: dark ? .white : .black, size: size)
+    }
+
+    func frame(_ motion: Motion, at seconds: Double, ink: NSColor, size: CGFloat) -> NSImage {
+        image(Pose(id, motion, seconds), ink, size)
     }
 
     /// 꺼짐 그림. turningOff의 마지막 장과 같고, template이라 색은 메뉴 막대가 정한다.
