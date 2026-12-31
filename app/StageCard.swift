@@ -8,10 +8,10 @@ struct StageCard: View {
 
     var body: some View {
         let on = model.state == .on
-        let sky = on ? hex(dark ? 0x82BFE4 : 0x9ED4F5) : hex(dark ? 0x14233B : 0x1B2D49)
+        let sky = on ? hex(dark ? 0xE6EAEF : 0xFFFFFF) : hex(0x101A2B)
         let ink = hex(on ? 0x14212E : 0xEAF1FB)
         VStack(spacing: 0) {
-            bigAnimal(ink).frame(width: 124, height: 124).accessibilityHidden(true)
+            bigAnimal(hex(on ? model.animal.day : model.animal.night)).frame(width: 124, height: 124).accessibilityHidden(true)
             laptop(body: hex(on ? 0x5D6F80 : 0x8797AD), lid: hex(on ? 0x3F4F5E : 0xB3C0D2)).padding(.top, -13)
             power.padding(.top, 14)
         }
@@ -22,7 +22,11 @@ struct StageCard: View {
             Group { if on { sun } else { Moon().fill(hex(0xFFE9A8)).frame(width: 36, height: 36) } }
                 .frame(width: 60, height: 60).offset(x: 11, y: 7).accessibilityHidden(true)
         }
-        .background(sky, in: .rect(cornerRadius: 14))
+        .background {
+            // 켜진 밝은 모드에서는 아래 카드도 흰색이라 테두리와 그림자로 구분한다.
+            RoundedRectangle(cornerRadius: 14).fill(sky).shadow(color: .black.opacity(on && !dark ? 0.1 : 0), radius: 2, y: 1)
+            if on != dark { RoundedRectangle(cornerRadius: 14).strokeBorder(hex(on ? 0xC3D3DF : 0x34476A)) }
+        }
     }
 
     // 확인이 필요한 상태는 켜져 있을 수 있으니, 누르면 끄도록 켜짐으로 보여 준다.
