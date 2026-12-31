@@ -23,9 +23,11 @@
 
 ## 앱 설치
 
-macOS 14 이상이 필요합니다.
+**[BatteryZoo 내려받기](https://github.com/zaehorang/BatteryZoo/releases/latest/download/BatteryZoo.zip)** (macOS 14 이상)
 
-1. [Releases](https://github.com/zaehorang/BatteryZoo/releases)에서 zip을 내려받아 풀고, `BatteryZoo.app`을 응용 프로그램 폴더로 옮겨 엽니다.
+> 초기 버전입니다. 새 맥에서 처음 설정하는 과정과 Intel 맥은 아직 시험하지 못했습니다. 문제가 있으면 [Issues](https://github.com/zaehorang/BatteryZoo/issues)에 알려 주세요.
+
+1. 내려받은 zip을 풀고, `BatteryZoo.app`을 응용 프로그램 폴더로 옮겨 엽니다.
 2. Apple의 확인(공증)을 받지 않은 앱이라 처음에는 macOS가 막습니다. 경고를 닫고 **시스템 설정 > 개인정보 보호 및 보안**에서 **그래도 열기**를 누릅니다. 이 단추는 앱을 열어 본 뒤 약 1시간 동안 보입니다. ([Apple 안내](https://support.apple.com/ko-kr/guide/mac-help/mh40616/mac))
 3. 메뉴 막대의 동물을 누르고 **잠자기 방지** 스위치를 켭니다. 처음 한 번만 관리자 암호를 묻습니다.
 
@@ -81,7 +83,7 @@ app/build.sh images   # 아이콘과 위 그림 다시 그리기
 
 ### 배포
 
-`app/build.sh`의 `VERSION`을 바꾸고 실행하면 `build/BatteryZoo-<버전>.zip`이 만들어집니다. 이 파일을 Releases에 올립니다. Apple 인증서는 필요하지 않습니다.
+`app/build.sh`의 `VERSION`을 바꾸고 실행하면 `build/BatteryZoo.zip`이 만들어집니다. 이 파일을 Releases에 올립니다. 내려받기 링크가 늘 최신 파일을 가리키도록 파일 이름은 바꾸지 않고, 시험판(pre-release)으로 표시하지 않습니다. Apple 인증서는 필요하지 않습니다.
 
 ## 라이선스
 

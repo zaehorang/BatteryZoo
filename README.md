@@ -21,9 +21,11 @@ It also comes with a skill, so you can turn it on and off by asking your coding 
 
 ## Install the app
 
-Requires macOS 14 or later.
+**[Download BatteryZoo](https://github.com/zaehorang/BatteryZoo/releases/latest/download/BatteryZoo.zip)** (macOS 14 or later)
 
-1. Download the zip from [Releases](https://github.com/zaehorang/BatteryZoo/releases), unzip it, move `BatteryZoo.app` to your Applications folder, and open it.
+> This is an early version. First-time setup on a new Mac and Intel Macs have not been tested yet. If something goes wrong, please open an [issue](https://github.com/zaehorang/BatteryZoo/issues).
+
+1. Unzip the download, move `BatteryZoo.app` to your Applications folder, and open it.
 2. The app is not notarized by Apple, so macOS blocks it the first time. Close the warning, go to **System Settings > Privacy & Security**, and click **Open Anyway**. The button is there for about an hour after you try to open the app. ([Apple's guide](https://support.apple.com/guide/mac-help/mh40616/mac))
 3. Click the animal in the menu bar and switch on **Keep awake**. It asks for an administrator password the first time only.
 
@@ -79,7 +81,7 @@ Visible text lives in `app/Text.swift`, and animal names in `app/Animal.swift`, 
 
 ### Release
 
-Change `VERSION` in `app/build.sh` and run it to create `build/BatteryZoo-<version>.zip`, then upload that file to Releases. No Apple certificate is needed.
+Change `VERSION` in `app/build.sh` and run it to create `build/BatteryZoo.zip`, then upload that file to Releases. Keep the file name and do not mark it as a pre-release, so the download link always points to the latest version. No Apple certificate is needed.
 
 ## License
 
