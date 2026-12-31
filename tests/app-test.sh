@@ -18,7 +18,8 @@ case "$1" in
 esac
 ACTIVE=; [ -f "$S/active" ] && ACTIVE=1
 [ "$1" = status ] && [ -f "$S/slow" ] && sleep 1
-if [ "$ACTIVE" ]; then
+if [ -f "$S/broken" ]; then say "주의: 자동 꺼짐이 작동하지 않습니다." "Warning: Not working."
+elif [ "$ACTIVE" ]; then
   say "켜짐: 충전 중이라 끌 때까지 계속 작동합니다." "On: Plugged in."
   [ -f "$S/until-done" ] && say "작업이 끝나면 끄기: 작업이 시작되기를 기다립니다." "Off when work ends: Waiting for work to start."
 else say "꺼짐: 외장 모니터 없이 덮으면 잠듭니다." "Off: Sleeps when closed."; fi

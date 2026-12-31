@@ -79,15 +79,15 @@ run on
 ok "배터리가 이미 하한이면 켜지 않는다" '[ $code != 0 ] && ! on_now'
 last() { cut -d' ' -f2- "$STATE/last-off" 2>/dev/null; }
 reset; run on; run off
-ok "직접 끄면 그렇게 적는다" '[ "$(last)" = manual ] && [[ "$out" == *"직접 껐습니다"* ]]'
+ok "직접 끄면 그렇게 적는다" '[ "$(last)" = manual ] && [[ "$out" == *"직접 끔"* ]]'
 run off
 ok "이미 꺼져 있으면 이유를 바꾸지 않는다" '[ "$(last)" = manual ]'
 echo Battery > "$T/power"; run on; touch -t 202001010000 "$STATE/last-off"; run status
 ok "다시 켜면 지난 이유를 지운다" '[ ! -f "$STATE/last-off" ]'
 echo 20 > "$T/charge"; tick; run status
-ok "배터리 때문에 꺼지면 그렇게 적는다" '[ "$(last)" = "battery 20" ] && [[ "$out" == *"배터리가 20% 이하가 되어"* ]]'
+ok "배터리 때문에 꺼지면 그렇게 적는다" '[ "$(last)" = "battery 20" ] && [[ "$out" == *"배터리 20% 이하로 꺼짐"* ]]'
 echo 80 > "$T/charge"; run on 30m; echo $(( $(date +%s) - 1801 )) > "$STATE/unplugged"; tick; run status
-ok "시간 때문에 꺼지면 그렇게 적는다" '[ "$(last)" = "time 1800" ] && [[ "$out" == *"0시간 30분이 지나"* ]]'
+ok "시간 때문에 꺼지면 그렇게 적는다" '[ "$(last)" = "time 1800" ] && [[ "$out" == *"0시간 30분 지나"* ]]'
 run on; touch -t 202001010000 "$STATE/last-off"; run status; echo 0 > "$T/flag"; echo 10 > "$T/charge"; tick; run status
 ok "밖에서 껐으면 이유를 지어내지 않는다" '[ ! -f "$STATE/last-off" ] && [[ "$out" != *"마지막으로"* ]]'
 reset; run on; echo broken > "$STATE/active"; tick

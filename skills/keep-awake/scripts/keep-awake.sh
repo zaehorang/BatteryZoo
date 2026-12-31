@@ -138,11 +138,11 @@ last_off() {
   read -r at reason value 2>/dev/null < "$LAST_OFF" || return 0
   at=$(date -r "$at" '+%m/%d %H:%M')
   case "$reason" in
-    done) say "마지막으로 꺼진 이유: ${at}에 작업이 끝나서 꺼졌습니다." "Last turned off: ${at}, because work was done." ;;
-    battery) say "마지막으로 꺼진 이유: ${at}에 배터리가 ${value}% 이하가 되어 꺼졌습니다." "Last turned off: ${at}, because the battery reached ${value}%." ;;
+    done) say "마지막으로 꺼진 이유: ${at}에 작업이 끝나 꺼짐" "Last turned off: ${at}, because work was done." ;;
+    battery) say "마지막으로 꺼진 이유: ${at}에 배터리 ${value}% 이하로 꺼짐" "Last turned off: ${at}, because the battery reached ${value}%." ;;
     time) value=$(say "$(( value / 3600 ))시간 $(( value % 3600 / 60 ))분" "$(( value / 3600 ))h $(( value % 3600 / 60 ))m")
-      say "마지막으로 꺼진 이유: ${at}에 충전기를 뺀 지 ${value}이 지나 꺼졌습니다." "Last turned off: ${at}, ${value} after unplugging." ;;
-    manual) say "마지막으로 꺼진 이유: ${at}에 직접 껐습니다." "Last turned off: ${at}, by you." ;;
+      say "마지막으로 꺼진 이유: ${at}에 충전기를 뺀 지 ${value} 지나 꺼짐" "Last turned off: ${at}, ${value} after unplugging." ;;
+    manual) say "마지막으로 꺼진 이유: ${at}에 직접 끔" "Last turned off: ${at}, by you." ;;
   esac
 }
 
@@ -174,7 +174,7 @@ status() {
       say "켜짐: 충전 중이라 작업이 끝날 때까지 계속 작동합니다. 충전기를 빼면 ${limit} 뒤에 꺼지고, 배터리가 ${floor}% 이하면 먼저 꺼집니다." \
         "On: Plugged in, so it stays on until work ends. After unplugging, it turns off in ${limit}, or sooner if the battery reaches ${floor}%."
     else
-      say "켜짐: 충전 중이라 끌 때까지 계속 작동합니다. 충전기를 빼면 ${limit} 뒤에 꺼지고, 배터리가 ${floor}% 이하면 먼저 꺼집니다." \
+      say "켜짐: 충전 중이라 직접 끌 때까지 계속 작동합니다. 충전기를 빼면 ${limit} 뒤에 꺼지고, 배터리가 ${floor}% 이하면 먼저 꺼집니다." \
         "On: Plugged in, so it stays on until you turn it off. After unplugging, it turns off in ${limit}, or sooner if the battery reaches ${floor}%."
     fi
     if [ -s "$UNTIL_DONE" ]; then
@@ -261,13 +261,13 @@ setup() {
 
 uninstall() {
   off >/dev/null
-  as_admin "rm -f $RULE" "$(say "암호 없이 켜고 끄는 허용을 없앱니다." "This removes the permission to turn it on and off without a password.")" || {
+  as_admin "rm -f $RULE" "$(say "암호 없이 켜고 끄는 권한을 지웁니다." "This removes the permission to turn it on and off without a password.")" || {
     local code=$?
-    say "잠자기 방지는 껐지만, 승인되지 않아 허용이 남아 있습니다." "Keep-awake is off, but the permission is still in place because it was not approved." >&2
+    say "잠자기 방지는 껐지만, 승인되지 않아 암호 없이 켜고 끄는 권한은 남아 있습니다." "Keep-awake is off, but the permission is still in place because it was not approved." >&2
     exit $code
   }
   rm -rf "$STATE"
-  say "잠자기 방지를 끄고 허용을 없앴습니다." "Keep-awake is off and the permission is removed."
+  say "잠자기 방지를 끄고 암호 없이 켜고 끄는 권한을 지웠습니다." "Keep-awake is off and the permission is removed."
 }
 
 [ "$(uname)" = Darwin ] || die "$(say "맥에서만 쓸 수 있습니다." "This only works on a Mac.")"

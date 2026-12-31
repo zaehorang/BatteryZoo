@@ -10,6 +10,7 @@ import SwiftUI
     var busy = false
     var problem = ""            // state가 unknown일 때 보여 줄 안내
     var minutesOn: Int?
+    var autoOffBroken = false   // 켜져 있지만 자동 꺼짐이 작동하지 않는다. state는 unknown이다.
     var rule = Rule.charging
     var energy = 1.0
     var animal = Animal.all[0]
@@ -21,8 +22,11 @@ import SwiftUI
     var reduceMotion = false
     var openAtLogin = false
 
+    var awake: Bool { state == .on || autoOffBroken }
+
     var subtitle: String {
         if busy { return Text.working }
+        if autoOffBroken { return Text.onWithoutAutoOff }
         return switch state {
         case nil: Text.checking
         case .on: Text.on(minutes: minutesOn)
@@ -105,7 +109,7 @@ struct PanelView: View {
     private func small(_ animal: Animal, _ colors: Colors) -> some View {
         let selected = animal.id == model.animal.id
         return Button { app.pick(animal) } label: {
-            still(animal, awake: selected && model.state == .on, energy: model.energy, side: 30, ink: colors.text)
+            still(animal, awake: selected && model.awake, energy: model.energy, side: 30, ink: colors.text)
                 .frame(width: 42, height: 42)
                 .background(selected ? colors.selected : .clear, in: .rect(cornerRadius: 11))
                 .contentShape(.rect)

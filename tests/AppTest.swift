@@ -147,7 +147,7 @@ Task {
 
     app.turnOff(); await settle()
     ok("끄면 하품하며 잠든다", app.state == .off && app.animation != nil)
-    for (reason, words) in [("manual", "직접"), ("done", "작업이 끝나서"), ("battery 20", "20%"), ("time 14400", "4시간")] {
+    for (reason, words) in [("manual", "직접"), ("done", "작업이 끝나"), ("battery 20", "20%"), ("time 14400", "4시간")] {
         fake("last-off", "\(Date().timeIntervalSince1970) \(reason)"); app.render()
         ok("꺼진 이유를 보여 준다: \(app.model.lastOff ?? "없음")", app.model.ruleText.contains(words) && app.model.ruleText.hasSuffix(Text.ruleOff))
     }
@@ -172,6 +172,13 @@ Task {
     app.refresh(); await wait(0.1)
     app.turnOn(); await settle(); await wait(1.5)
     ok("읽던 옛 상태가 새 상태를 덮지 않는다", app.state == .on)
+
+    fake("broken", ""); app.refresh(); await app.reading?.value
+    ok("자동 꺼짐이 고장 나면 깨어 있는 모습으로 알린다", app.state == .unknown && app.model.awake && app.model.subtitle == Text.onWithoutAutoOff && app.model.ruleText == Text.noAutoOff)
+    try! FileManager.default.removeItem(atPath: stateFolder + "broken"); app.refresh(); await app.reading?.value
+    ok("다시 정상이면 오류 안내가 사라진다", app.state == .on && !app.model.autoOffBroken)
+    app.status = "?"; app.render()
+    ok("상태를 읽지 못하면 켜짐이라고 하지 않는다", !app.model.awake && app.model.subtitle == Text.attention)
 
     // 켜 둔 채 종료하기
     try? FileManager.default.removeItem(atPath: stateFolder + "slow")

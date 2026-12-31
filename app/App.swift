@@ -118,7 +118,8 @@ final class App: NSObject, NSApplicationDelegate {
         let on = line.hasPrefix(Text.onPrefix), off = line.hasPrefix(Text.offPrefix)
         let active = numbers("active")    // 초, 배터리 하한, 켠 시각(epoch)
         let now = Date().timeIntervalSince1970
-        model.problem = line.hasPrefix(Text.warningPrefix) ? Text.noAutoOff : line
+        model.autoOffBroken = line.hasPrefix(Text.warningPrefix)
+        model.problem = model.autoOffBroken ? Text.noAutoOff : line
         model.minutesOn = active.count == 3 ? max(0, Int(now - active[2]) / 60) : nil
         model.rule = .charging
         if status.contains("Battery Power"), active.count == 3 {
@@ -129,7 +130,7 @@ final class App: NSObject, NSApplicationDelegate {
         model.lastOff = lastOff()
         model.sawWork = !numbers("until-done").isEmpty
         energy = keepAwakeEnergy(status: status)
-        let title = on ? "\(Text.on), \(Text.on(minutes: model.minutesOn))" : off ? Text.off : Text.attention
+        let title = on ? "\(Text.on), \(Text.on(minutes: model.minutesOn))" : off ? Text.off : model.autoOffBroken ? Text.onWithoutAutoOff : Text.attention
         let label = "\(Text.keepAwake): \(title)"
         item.button?.toolTip = label
         item.button?.setAccessibilityLabel(label)
@@ -220,7 +221,8 @@ final class App: NSObject, NSApplicationDelegate {
             status = await Task.detached { run(["status"]).output }.value    // 채팅이나 터미널에서 방금 켰을 수도 있다.
             render()
             if state != .off {
-                switch ask(state == .on ? Text.quitTitle : Text.quitUnsureTitle, "\(model.ruleText)\n\n\(Text.quitDetail)",
+                switch ask(model.awake ? Text.quitTitle : Text.quitUnsureTitle,
+                           Text.quitDetail + (model.autoOffBroken ? "" : "\n\n\(model.ruleText)"),
                            [Text.quitTurnOff, Text.quitKeepOn, Text.cancel]) {
                 case .alertFirstButtonReturn:
                     let result = await perform(["off"])

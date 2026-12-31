@@ -13,7 +13,7 @@ It also comes with a skill, so you can turn it on and off by asking your coding 
 - When it is on, your animal's eyes light up with flames. When you turn it off, it yawns and falls asleep. Pick from 11 animals, each with its own way of waking up.
 - As the battery or the battery time limit runs down, the flames shrink and the animal starts to nod off.
 - It normally moves only about once a minute. You can turn this off with **Animate** in Settings, and it stays still when Reduce Motion is on in macOS.
-- While plugged in, it stays on until you turn it off.
+- While plugged in, it stays on until you turn it off. The exception is **Turn off when work is done**, which turns it off after work ends even while plugged in.
 - After you unplug, it turns itself off after 4 hours, or sooner if the battery reaches 20%.
 - Switch on **Turn off when work is done** and it turns off once Claude Code and Codex on this Mac have both been idle for 3 minutes. If the lid is closed, the Mac then goes to sleep. It does not change the settings of either tool.
 - After it turns off, the menu shows when and why: work was done, the battery or time limit was reached, or you turned it off. If the reason is unknown, it shows nothing.

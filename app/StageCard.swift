@@ -7,7 +7,7 @@ struct StageCard: View {
     let dark: Bool
 
     var body: some View {
-        let on = model.state == .on
+        let on = model.awake
         let sky = on ? hex(dark ? 0xE6EAEF : 0xFFFFFF) : hex(0x101A2B)
         let ink = hex(on ? 0x14212E : 0xEAF1FB)
         VStack(spacing: 0) {
@@ -69,14 +69,14 @@ struct StageCard: View {
     @ViewBuilder private func bigAnimal(_ ink: Color) -> some View {
         if !model.isOpen {
             Color.clear
-        } else if model.motionOff || model.reduceMotion || (model.state != .on && model.scene == nil) {
-            still(model.animal, awake: model.state == .on, energy: model.energy, side: 124, ink: ink)
+        } else if model.motionOff || model.reduceMotion || (!model.awake && model.scene == nil) {
+            still(model.animal, awake: model.awake, energy: model.energy, side: 124, ink: ink)
         } else {
             TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
                 let scene = model.scene, seconds = max(0, context.date.timeIntervalSince(scene?.start ?? .distantPast))
                 if let scene, seconds < scene.motion.duration {
                     picture(model.animal, scene.motion, seconds, 124, ink)
-                } else if model.state == .on {
+                } else if model.awake {
                     let rest = scene.map { seconds - $0.motion.duration } ?? context.date.timeIntervalSinceReferenceDate
                     picture(model.animal, .awake(energy: model.energy), rest.truncatingRemainder(dividingBy: Motion.awakeDuration), 124, ink)
                 } else {
