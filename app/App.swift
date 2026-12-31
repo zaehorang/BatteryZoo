@@ -44,6 +44,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var busy = false
     enum State { case on, off, unknown }
     var state: State?
+    var status: String?    // 마지막으로 읽은 상태. 메뉴는 이것으로 바로 연다.
+    var reading: Task<Void, Never>?
     var energy = 1.0
     var animation: Timer?
     var lastMotion = Date()
@@ -70,12 +72,14 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         appearanceObserver = item.button?.observe(\.effectiveAppearance) { [weak self] _, _ in
             MainActor.assumeIsolated { self?.redraw() }
         }
+        render()
         refresh()
         let timer = Timer(timeInterval: 10, target: self, selector: #selector(tick), userInfo: nil, repeats: true)
         RunLoop.main.add(timer, forMode: .common)
     }
 
-    func menuNeedsUpdate(_ menu: NSMenu) { if menu === item.menu { refresh() } }
+    // 상태를 읽는 동안 메뉴가 늦게 뜨지 않도록 아는 상태로 먼저 열고, 바뀐 것이 있으면 열린 채로 고친다.
+    func menuNeedsUpdate(_ menu: NSMenu) { if menu === item.menu { render(); refresh() } }
     func menuWillOpen(_ menu: NSMenu) { if menu === animalMenu { animalMenuOpen = true } }
     func menuDidClose(_ menu: NSMenu) { if menu === animalMenu { animalMenuOpen = false } }
 
@@ -86,13 +90,30 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc func pickAnimal(_ entry: NSMenuItem) {
         UserDefaults.standard.set(entry.representedObject, forKey: "animal")
-        refresh()
+        render()
         if state == .on { play(.turningOn) } else { showStill() }
     }
 
-    @objc func refresh() {
+    /// 상태를 뒤에서 읽고, 달라졌으면 화면에 반영한다.
+    func refresh() {
+        guard !busy, reading == nil else { return }
+        reading = Task {
+            let new = await Task.detached { run(["status"]).output }.value
+            guard !Task.isCancelled else { return }    // 읽는 사이에 켜거나 껐으면 옛 상태다.
+            reading = nil
+            if new != status { status = new; render() }
+        }
+    }
+
+    func render() {
         guard !busy, let menu = item.menu else { return }
-        let status = run(["status"]).output
+        guard let status else {
+            menu.removeAllItems()
+            add("상태를 확인하는 중", nil)
+            menu.addItem(.separator())
+            add("아이콘 종료", #selector(quit))
+            return
+        }
         let lines = status.split(separator: "\n").map(String.init)
         let line = lines.first ?? "상태를 읽지 못했습니다."
         let untilDone = lines.first { $0.hasPrefix("작업이 끝나면 끄기: ") }
@@ -155,8 +176,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc func tick() {
-        guard animation == nil else { return }  // 상태를 읽는 동안 움직임이 끊기지 않게 한다.
         refresh()
+        render()    // 상태가 그대로여도 켠 지 얼마나 됐는지와 남은 힘은 바뀐다.
         // 졸릴 때는 조는 모습이 보이도록 더 자주 움직인다.
         if state == .on, animation == nil, Date().timeIntervalSince(lastMotion) >= (energy < 0.72 ? 30 : 60) {
             play(.awake(energy: energy))
@@ -252,14 +273,17 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func perform(_ command: [String]) async -> (code: Int32, output: String) {
         busy = true
+        reading?.cancel()
+        reading = nil
         animation?.invalidate()
         animation = nil
         item.button?.image = symbol("hourglass")
         item.button?.toolTip = "바꾸는 중"
         item.menu?.items.forEach { $0.isEnabled = false }
-        let result = await Task.detached { run(command) }.value
+        let (result, new) = await Task.detached { (run(command), run(["status"]).output) }.value
         busy = false
-        refresh()
+        status = new
+        render()
         return result
     }
 

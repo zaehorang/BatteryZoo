@@ -78,9 +78,9 @@ Task {
     ok("동물을 바꾸면 바로 움직여 보여 준다", app.animal.id == "dragon" && app.animation != nil)
     click("움직이기"); await wait(0.1)
     ok("움직이기를 끄면 멈춘다", app.animation == nil && entry("동물") != nil)
-    app.refresh()
+    app.render()
     ok("움직이기 체크가 풀린다", entry("움직이기")?.state == .off)
-    click("움직이기"); app.refresh()
+    click("움직이기"); app.render()
 
     click("끄기"); await settle()
     ok("끄면 하품하며 잠든다", app.state == .off && app.animation != nil)
@@ -88,6 +88,18 @@ Task {
     ok("잠든 그림은 메뉴 막대 색을 따른다", app.animation == nil && app.item.button?.image?.isTemplate == true)
     click("Claude·Codex 작업이 끝날 때까지 켜기"); await settle()
     ok("작업이 끝날 때까지 켤 수 있다", app.state == .on && entry("Claude·Codex 작업이 끝나면 끄기")?.state == .on)
+
+    // 상태 확인이 1초 걸려도 메뉴는 바로 열린다.
+    fake("slow", ""); try! FileManager.default.removeItem(atPath: stateFolder + "active")
+    await app.reading?.value
+    let start = Date()
+    app.menuNeedsUpdate(app.item.menu!)
+    ok("상태 확인이 느려도 메뉴를 바로 연다", Date().timeIntervalSince(start) < 0.1 && entry("끄기") != nil)
+    await app.reading?.value
+    ok("밖에서 꺼지면 열린 메뉴도 바뀐다", app.state == .off && entry("켜기") != nil)
+    app.refresh(); await wait(0.1)
+    click("켜기"); await settle(); await wait(1.5)
+    ok("읽던 옛 상태가 새 상태를 덮지 않는다", app.state == .on && entry("끄기") != nil)
 
     print(fails == 0 ? "모두 통과" : "\(fails)개 실패")
     exit(fails == 0 ? 0 : 1)

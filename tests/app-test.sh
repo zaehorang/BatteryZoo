@@ -14,7 +14,9 @@ case "$1" in
   until-done) if [ "${2:-}" = off ]; then rm -f "$S/until"; else touch "$S/until"; fi ;;
   off) rm -f "$S/active" "$S/until" ;;
 esac
-if [ -f "$S/active" ]; then
+ACTIVE=; [ -f "$S/active" ] && ACTIVE=1
+[ "$1" = status ] && [ -f "$S/slow" ] && sleep 1
+if [ "$ACTIVE" ]; then
   echo "켜짐: 충전 중이라 끌 때까지 계속 작동합니다."
   [ -f "$S/until" ] && echo "작업이 끝나면 끄기: 작업이 시작되기를 기다립니다."
 else echo "꺼짐: 외장 모니터 없이 덮으면 잠듭니다."; fi
