@@ -145,6 +145,7 @@ Task {
     // 상태 확인이 1초 걸려도 메뉴는 바로 열린다.
     fake("slow", ""); try! FileManager.default.removeItem(atPath: stateFolder + "active")
     await app.reading?.value
+    app.panel.close(); await wait(0.3)
     let start = Date()
     app.togglePanel()
     let took = Date().timeIntervalSince(start)

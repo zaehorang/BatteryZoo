@@ -1,6 +1,7 @@
 #!/bin/bash
 # 앱의 패널과 움직임을 시험한다. 가짜 스크립트를 쓰므로 실제 잠자기 설정은 건드리지 않는다.
 # 화면이 켜져 있어야 하고, 약 30초 동안 메뉴 막대에 동물이 하나 더 보인다.
+# 그동안 다른 곳을 누르면 패널이 닫혀 실패할 수 있다.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 T=$(mktemp -d); trap 'rm -rf "$T"; defaults delete keep-awake.test >/dev/null 2>&1 || true' EXIT
