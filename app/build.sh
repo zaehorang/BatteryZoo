@@ -4,7 +4,7 @@
 #         build.sh release   Developer ID 인증서와 notarytool 인증 정보가 있을 때만: 서명과 Apple 공증
 #         build.sh images    아이콘과 README 그림을 다시 그린다
 set -euo pipefail
-NAME=KeepAwake    # 앱 이름. 바꾸면 README도 고친다.
+NAME=BatteryZoo    # 앱 이름. 바꾸면 README도 고친다.
 VERSION=0.1.0
 NOTARY_PROFILE=keep-awake    # xcrun notarytool store-credentials로 저장한 이름
 cd "$(dirname "$0")"
@@ -36,7 +36,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleIdentifier</key><string>io.github.zaehorang.keep-awake</string>
+<key>CFBundleIdentifier</key><string>io.github.zaehorang.BatteryZoo</string>
 <key>CFBundleName</key><string>$NAME</string>
 <key>CFBundleExecutable</key><string>$NAME</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>

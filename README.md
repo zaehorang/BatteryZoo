@@ -1,4 +1,4 @@
-# KeepAwake
+# BatteryZoo
 
 맥북을 덮어도 잠들지 않게 켜고 끄는 메뉴 막대 앱과 에이전트용 스킬입니다. 긴 빌드나 코딩 에이전트를 돌려 두고 덮개를 닫을 때 씁니다.
 
@@ -17,7 +17,7 @@
 
 macOS 14 이상이 필요합니다.
 
-1. [Releases](https://github.com/zaehorang/keep-awake/releases)에서 zip을 내려받아 풀고, `KeepAwake.app`을 응용 프로그램 폴더로 옮겨 엽니다.
+1. [Releases](https://github.com/zaehorang/BatteryZoo/releases)에서 zip을 내려받아 풀고, `BatteryZoo.app`을 응용 프로그램 폴더로 옮겨 엽니다.
 2. Apple의 확인(공증)을 받지 않은 앱이라 처음에는 macOS가 막습니다. 경고를 닫고 **시스템 설정 > 개인정보 보호 및 보안**에서 **그래도 열기**를 누릅니다. 이 단추는 앱을 열어 본 뒤 약 1시간 동안 보입니다. ([Apple 안내](https://support.apple.com/ko-kr/guide/mac-help/mh40616/mac))
 3. 메뉴 막대의 동물을 누르고 **켜기**를 고릅니다. 처음 한 번만 관리자 암호를 묻습니다.
 
@@ -28,7 +28,7 @@ macOS 14 이상이 필요합니다.
 Claude Code, Codex처럼 `SKILL.md`를 읽는 에이전트에서 "turn on", "잠자기 방지 꺼 줘"처럼 말해 쓸 수 있습니다. 앱 없이도 작동하고, 앱과 함께 쓰면 상태를 공유합니다.
 
 ```bash
-npx skills add zaehorang/keep-awake
+npx skills add zaehorang/BatteryZoo
 ```
 
 ## 맥에서 바뀌는 것
@@ -63,13 +63,13 @@ Xcode가 필요합니다.
 ```bash
 tests/test.sh         # 가짜 시스템 명령으로 스크립트 시험
 tests/app-test.sh     # 가짜 스크립트로 앱의 메뉴와 움직임 시험
-app/build.sh          # build/KeepAwake.app
+app/build.sh          # build/BatteryZoo.app
 app/build.sh images   # 아이콘과 위 그림 다시 그리기
 ```
 
 ### 배포
 
-`app/build.sh`의 `VERSION`을 바꾸고 실행하면 `build/KeepAwake-<버전>.zip`이 만들어집니다. 이 파일을 Releases에 올립니다. Apple 인증서는 필요하지 않습니다.
+`app/build.sh`의 `VERSION`을 바꾸고 실행하면 `build/BatteryZoo-<버전>.zip`이 만들어집니다. 이 파일을 Releases에 올립니다. Apple 인증서는 필요하지 않습니다.
 
 ## 라이선스
 
