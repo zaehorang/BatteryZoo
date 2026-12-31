@@ -7,6 +7,8 @@ nonisolated func t(_ ko: String, _ en: String) -> String { korean ? ko : en }
 
 enum Text {
     static let ruleCharging = t("충전 중에는 끌 때까지 켜져 있습니다", "Plugged in, so it stays on until you turn it off")
+    static let ruleWork = t("작업이 끝나면 꺼집니다", "Turns off when work is done")
+    static let ruleWaiting = t("작업을 기다리는 중이고, 작업이 끝나면 꺼집니다", "Waiting for work. Turns off when it is done")
     static let ruleOff = t("맥을 덮으면 바로 잠듭니다", "Your Mac sleeps when you close it")
     static let animal = t("동물", "Animal")
     static let untilDone = t("작업이 끝나면 끄기", "Turn off when work is done")
@@ -34,6 +36,7 @@ enum Text {
     static let uninstallTitle = t("맥에 남긴 설정을 지울까요?", "Remove the settings left on this Mac?")
     static let uninstallDetail = t("잠자기 방지를 끄고, 암호 없이 켜고 끄는 허용과 자동 실행을 없앱니다. 관리자 암호가 필요합니다. 끝나면 앱을 휴지통에 버리면 됩니다.", "This turns off keep awake and removes the password-free permission and Open at login. An administrator password is required. Afterwards, move the app to the Trash.")
     static let uninstallConfirm = t("지우고 종료", "Remove and Quit")
+    static let uninstallCanceled = t("설정을 지우지 않았습니다", "The settings were not removed")
     static let uninstallFailed = t("설정을 지우지 못했습니다", "Could not remove the settings")
     static let setupTitle = t("처음 한 번 관리자 암호가 필요합니다", "An administrator password is needed once")
     static let setupDetail = t("맥을 덮어도 깨어 있게 하는 설정(pmset disablesleep)만 앞으로 암호 없이 켜고 끄도록 허용합니다. 이 앱은 암호를 보거나 저장하지 않습니다.", "This lets BatteryZoo turn one setting on and off without a password: the one that keeps your Mac awake with the lid closed (pmset disablesleep). The app never sees or stores your password.")
@@ -55,8 +58,9 @@ enum Text {
         return minutes < 1 ? t("방금 켬", "Just turned on") : t("켠 지 \(duration(minutes))", "On for \(duration(minutes))")
     }
 
-    static func ruleBattery(minutes: Int, floor: Int) -> String {
-        t("\(duration(minutes)) 뒤 또는 배터리 \(floor)%에서 꺼집니다", "Turns off in \(duration(minutes)) or at \(floor)% battery")
+    static func ruleBattery(minutes: Int, floor: Int, untilDone: Bool) -> String {
+        if untilDone { return t("작업이 끝나거나 \(duration(minutes)) 뒤, 배터리 \(floor)%에서 꺼집니다", "Turns off when work is done, in \(duration(minutes)), or at \(floor)%") }
+        return t("\(duration(minutes)) 뒤 또는 배터리 \(floor)%에서 꺼집니다", "Turns off in \(duration(minutes)) or at \(floor)% battery")
     }
 
     static func duration(_ minutes: Int) -> String {

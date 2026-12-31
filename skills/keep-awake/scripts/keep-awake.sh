@@ -9,6 +9,7 @@ STATE="$HOME/.local/state/keep-awake"
 ACTIVE="$STATE/active"    # "배터리로 버틸 시간(초) 배터리하한 켠시각(epoch)"
 UNPLUGGED="$STATE/unplugged"    # 충전기를 뺀 시각(epoch). 충전 중에는 없다.
 UNTIL_DONE="$STATE/until-done"    # 있으면 작업이 끝날 때 끈다. 작업을 마지막으로 본 시각(epoch), 아직 못 봤으면 빈 파일.
+UNSURE=60    # 알아볼 수 없는 Codex 기록은 마지막으로 바뀐 뒤 이만큼(분) 작업 중으로 본다. 영영 켜져 있지 않게 한다.
 GRACE=180    # 작업이 이만큼(초) 계속 안 보이면 끝난 것으로 본다. 이어지는 작업 사이에 꺼지지 않게 한다.
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 RULE=/etc/sudoers.d/keep-awake
@@ -25,10 +26,15 @@ die() { echo "$*" >&2; exit 1; }
 flag() { /usr/bin/pmset -g | awk '$1=="SleepDisabled"{v=$2} END{print v+0}'; }
 set_flag() { /usr/bin/sudo -n /usr/bin/pmset -a disablesleep "$1" >/dev/null 2>&1 && [ "$(flag)" = "$1" ]; }
 loaded() { /bin/launchctl print "gui/$(id -u)/$LABEL" >/dev/null 2>&1; }
+# 암호 창에서 취소하면 4를 돌려준다. 그때는 osascript의 오류 원문을 보여 주지 않는다.
 as_admin() {
-  /usr/bin/osascript -e 'on run argv' \
+  local error
+  error=$(/usr/bin/osascript -e 'on run argv' \
     -e 'do shell script (item 1 of argv) with prompt (item 2 of argv) with administrator privileges' \
-    -e 'end run' "$1" "$2" >/dev/null
+    -e 'end run' "$1" "$2" 2>&1 >/dev/null) && return 0
+  [[ "$error" == *"(-128)"* ]] && return 4
+  echo "$error" >&2
+  return 1
 }
 
 # 30초마다 tick을 실행한다. 재부팅해도 로그인하면 다시 돌아서 끄는 것을 놓치지 않는다.
@@ -89,11 +95,13 @@ claude_working() {
 }
 
 # Codex는 작업하는 동안 기록 파일을 열어 두고, 시작과 끝을 적는다. 강제 종료되면 끝은 없지만 파일은 닫힌다.
+# 시작도 끝도 찾을 수 없으면 형식이 바뀐 것일 수 있어서, 기록이 바뀌는 동안은 작업 중으로 본다.
 codex_working() {
   local file last
   while IFS= read -r file; do
     last=$(LC_ALL=C /usr/bin/grep -aoE '"type":"event_msg","payload":[{]"type":"(task_started|task_complete|turn_aborted)"' "$file" | tail -1)
     [[ "$last" == *task_started* ]] && return 0
+    [ -z "$last" ] && [ -n "$(find "$file" -mmin "-$UNSURE" 2>/dev/null)" ] && return 0
   done < <(/usr/sbin/lsof -nP -c codex -Fn 2>/dev/null | sed -n 's/^n\(.*\/sessions\/.*\.jsonl\)$/\1/p' | sort -u)
   return 1
 }
@@ -143,6 +151,9 @@ status() {
       since=$(date -r "$(( since + span ))" '+%m/%d %H:%M')
       say "켜짐: 배터리로 작동 중입니다. ${since}에 꺼지고, 배터리가 ${floor}% 이하면 먼저 꺼집니다." \
         "On: Running on battery. Turns off at ${since}, or sooner if the battery reaches ${floor}%."
+    elif [ -f "$UNTIL_DONE" ]; then
+      say "켜짐: 충전 중이라 작업이 끝날 때까지 계속 작동합니다. 충전기를 빼면 ${limit} 뒤에 꺼지고, 배터리가 ${floor}% 이하면 먼저 꺼집니다." \
+        "On: Plugged in, so it stays on until work ends. After unplugging, it turns off in ${limit}, or sooner if the battery reaches ${floor}%."
     else
       say "켜짐: 충전 중이라 끌 때까지 계속 작동합니다. 충전기를 빼면 ${limit} 뒤에 꺼지고, 배터리가 ${floor}% 이하면 먼저 꺼집니다." \
         "On: Plugged in, so it stays on until you turn it off. After unplugging, it turns off in ${limit}, or sooner if the battery reaches ${floor}%."
@@ -219,17 +230,23 @@ setup() {
   # 이름에 점이나 한글이 있어도 되도록 사용자 번호로 적는다.
   line="#$(id -u) ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1"
   as_admin "umask 337; rm -f $tmp; echo '$line' > $tmp && /usr/sbin/visudo -cf $tmp && mv -f $tmp $RULE || { rm -f $tmp; exit 1; }" \
-    "$(say "맥북을 덮어도 깨어 있게 하는 설정을 앞으로 암호 없이 켜고 끄도록 허용합니다." "This allows turning the stay-awake-with-lid-closed setting on and off without a password from now on.")" ||
-    die "$(say "승인되지 않아 설정하지 않았습니다." "Not approved, so nothing was set up.")"
+    "$(say "맥북을 덮어도 깨어 있게 하는 설정을 앞으로 암호 없이 켜고 끄도록 허용합니다." "This allows turning the stay-awake-with-lid-closed setting on and off without a password from now on.")" || {
+    local code=$?
+    say "승인되지 않아 설정하지 않았습니다." "Not approved, so nothing was set up." >&2
+    exit $code    # 앱은 4(취소)를 받으면 오류로 알리지 않는다.
+  }
   say "설정했습니다. 이제 암호 없이 켜고 끌 수 있습니다." "Done. You can now turn it on and off without a password."
 }
 
 uninstall() {
-  off
-  as_admin "rm -f $RULE" "$(say "암호 없이 켜고 끄는 허용을 없앱니다." "This removes the permission to turn it on and off without a password.")" ||
-    die "$(say "승인되지 않아 허용이 남아 있습니다." "Not approved, so the permission is still in place.")"
+  off >/dev/null
+  as_admin "rm -f $RULE" "$(say "암호 없이 켜고 끄는 허용을 없앱니다." "This removes the permission to turn it on and off without a password.")" || {
+    local code=$?
+    say "잠자기 방지는 껐지만, 승인되지 않아 허용이 남아 있습니다." "Keep-awake is off, but the permission is still in place because it was not approved." >&2
+    exit $code
+  }
   rm -rf "$STATE"
-  say "허용을 없앴습니다." "Permission removed."
+  say "잠자기 방지를 끄고 허용을 없앴습니다." "Keep-awake is off and the permission is removed."
 }
 
 [ "$(uname)" = Darwin ] || die "$(say "맥에서만 쓸 수 있습니다." "This only works on a Mac.")"

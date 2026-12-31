@@ -28,6 +28,8 @@ M
 cat > "$T/bin/osascript" <<'M'
 #!/bin/bash
 echo "$*" > "$T/admin"
+[ -f "$T/refuse" ] || exit 0
+cat "$T/refuse" >&2; exit 1
 M
 cat > "$T/bin/ioreg" <<'M'
 #!/bin/bash
@@ -43,7 +45,7 @@ if sed "s#$T/bin/##g" "$S" | grep -qE '(/usr/s?bin|/bin)/(pmset|sudo|launchctl|o
 fails=0
 ok() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fails=$((fails + 1)); fi; }
 reset() {
-  rm -rf "$HOME"; mkdir "$HOME"; rm -rf "$T/loaded" "$T/log" "$T/admin" "$T/open" "$T/procs"; mkdir "$T/procs"; touch "$T/allowed"
+  rm -rf "$HOME"; mkdir "$HOME"; rm -rf "$T/loaded" "$T/log" "$T/admin" "$T/open" "$T/procs" "$T/refuse"; mkdir "$T/procs"; touch "$T/allowed"
   echo 0 > "$T/flag"; echo AC > "$T/power"; echo 80 > "$T/charge"; echo No > "$T/lid"
 }
 run() { out=$(/bin/bash "$S" "$@" 2>&1); code=$?; }
@@ -54,6 +56,12 @@ reset; rm "$T/allowed"; run on
 ok "허용이 없으면 3을 돌려주고 켜지 않는다" '[ $code = 3 ] && ! on_now && [ ! -f "$STATE/active" ] && [ ! -f "$T/loaded" ]'
 run setup
 ok "setup은 사용자 번호로 두 명령만 허용한다" 'grep -q "#$(id -u) ALL=(root) NOPASSWD:.*disablesleep 0,.*disablesleep 1.*visudo -cf" "$T/admin"'
+echo "0:97: execution error: User canceled. (-128)" > "$T/refuse"; run setup
+ok "암호를 취소하면 4와 우리 안내 한 줄만 돌려준다" '[ $code = 4 ] && [ "$out" = "승인되지 않아 설정하지 않았습니다." ]'
+run uninstall
+ok "지우다 취소해도 우리 안내 한 줄만 보인다" '[ $code = 4 ] && [[ "$out" == "잠자기 방지는 껐지만,"* && "$out" != *$'"'\\n'"'* ]]'
+echo "0:97: execution error: disk full (1)" > "$T/refuse"; run setup
+ok "취소가 아닌 오류는 원문도 보여 준다" '[ $code = 1 ] && [[ "$out" == *"disk full"* ]]'
 reset; run on
 ok "켜면 켜짐을 알린다" '[ $code = 0 ] && on_now && [[ "$out" == 켜짐:* ]]'
 ok "자동 꺼짐은 앱 밖의 사본을 실행한다" 'grep -q "$STATE/keep-awake.sh" "$HOME/Library/LaunchAgents/local.keep-awake.plist"'
@@ -99,6 +107,11 @@ reset; run on --until-done; codex task_started; rest; tick
 ok "Codex가 작업 중이면 켜 둔다" on_now
 codex task_complete; rest; tick
 ok "Codex 작업이 끝나면 꺼진다" '! on_now'
+reset; run on --until-done; codex new_event; rest; tick
+ok "Codex 기록을 알아볼 수 없으면 켜 둔다" on_now
+ok "작업이 끝나면 끄기를 켜면 끌 때까지라고 하지 않는다" '[[ "$out" == *"작업이 끝날 때까지"* && "$out" != *"끌 때까지"* ]]'
+touch -t "$(date -v-61M +%Y%m%d%H%M)" "$HOME/.codex/sessions/a.jsonl"; rest; tick
+ok "알아볼 수 없는 기록이 1시간 동안 그대로면 꺼진다" '! on_now'
 reset; run on --until-done; codex task_started; rm "$T/open"; rest; tick
 ok "강제 종료된 Codex는 끝난 것으로 본다" '! on_now'
 reset; run on; claude 1 idle; run until-done; was=$([ -f "$STATE/until-done" ] && echo y); run until-done off; tick

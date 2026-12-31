@@ -55,7 +55,7 @@ The app never sees or stores your administrator password, and it does not use th
 
 ### How it knows the work is done
 
-While it is on, it reads Claude Code's session status (`~/.claude/sessions`) and the logs Codex has open (`~/.codex/sessions`) every 30 seconds, on this Mac only. Neither format is officially documented, so an update to either tool may break this. Anything unclear counts as still working.
+While it is on, it reads Claude Code's session status (`~/.claude/sessions`) and the logs Codex has open (`~/.codex/sessions`) every 30 seconds, on this Mac only. Neither format is officially documented, so an update to either tool may break this. If a status is unclear, it counts as still working. A Codex log it can't read counts as working until an hour after its last change, so it doesn't stay on forever.
 
 - Claude waiting for your answer or permission does not count as done.
 - It only turns off after it has seen some work since you turned it on.

@@ -119,6 +119,7 @@ final class App: NSObject, NSApplicationDelegate {
         }
         // 켜져 있으면 실제 상태를, 꺼져 있으면 다음에 켤 때 쓸 선택을 보여 준다.
         model.untilDone = on ? lines.contains { $0.hasPrefix(Text.untilDonePrefix) } : UserDefaults.standard.bool(forKey: "untilDone")
+        model.sawWork = !numbers("until-done").isEmpty
         energy = keepAwakeEnergy(status: status)
         let title = on ? "\(Text.on), \(Text.on(minutes: model.minutesOn))" : off ? Text.off : Text.attention
         let label = "\(Text.keepAwake): \(title)"
@@ -239,7 +240,7 @@ final class App: NSObject, NSApplicationDelegate {
                            confirm: Text.uninstallConfirm) else { return }
         Task {
             let result = await perform(["uninstall"])
-            guard result.code == 0 else { alert(Text.uninstallFailed, result.output); return }
+            guard result.code == 0 else { alert(result.code == 4 ? Text.uninstallCanceled : Text.uninstallFailed, result.output); return }
             if SMAppService.mainApp.status == .enabled { try? await SMAppService.mainApp.unregister() }
             NSApp.terminate(nil)
         }
@@ -254,6 +255,7 @@ final class App: NSObject, NSApplicationDelegate {
                             Text.setupDetail,
                             confirm: Text.setupConfirm) else { return }
                 result = await perform(["setup"])
+                if result.code == 4 { return }    // 암호 창에서 스스로 취소했다.
                 if result.code == 0 { result = await perform(command) }
             }
             if result.code != 0 {

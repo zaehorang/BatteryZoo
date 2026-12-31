@@ -15,6 +15,7 @@ import SwiftUI
     var animal = Animal.all[0]
     var scene: (motion: Motion, start: Date)?    // 켜고 끌 때의 큰 움직임
     var untilDone = false
+    var sawWork = false         // 켠 뒤에 작업을 봤다. 그래야 작업이 끝날 때 꺼진다.
     var motionOff = false
     var reduceMotion = false
     var openAtLogin = false
@@ -34,8 +35,8 @@ import SwiftUI
         if state == .unknown { return problem }
         if state == .off { return Text.ruleOff }
         return switch rule {
-        case .charging: Text.ruleCharging
-        case .battery(let left, let floor): Text.ruleBattery(minutes: Int(max(0, left) / 60), floor: floor)
+        case .charging: !untilDone ? Text.ruleCharging : sawWork ? Text.ruleWork : Text.ruleWaiting
+        case .battery(let left, let floor): Text.ruleBattery(minutes: Int(max(0, left) / 60), floor: floor, untilDone: untilDone)
         }
     }
 }

@@ -10,17 +10,17 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$S"
 cat > "$APP/Contents/Resources/keep-awake.sh" <<'M'
 say() { if [ "$KEEP_AWAKE_LANG" = ko ]; then echo "$1"; else echo "$2"; fi; }
 case "$1" in
-  setup) touch "$S/allowed"; exit ;;
+  setup) [ -f "$S/refuse" ] && { echo "승인되지 않았습니다." >&2; exit 4; }; touch "$S/allowed"; exit ;;
   on) [ -f "$S/allowed" ] || { echo "setup을 먼저 실행하세요."; exit 3; }
-      echo "14400 20 $(date +%s)" > "$S/active"; rm -f "$S/until"; [ "${2:-}" = --until-done ] && touch "$S/until" ;;
-  until-done) if [ "${2:-}" = off ]; then rm -f "$S/until"; else touch "$S/until"; fi ;;
-  off) [ -f "$S/stuck" ] && { echo "실패"; exit 1; }; rm -f "$S/active" "$S/until" ;;
+      echo "14400 20 $(date +%s)" > "$S/active"; rm -f "$S/until-done"; [ "${2:-}" = --until-done ] && touch "$S/until-done" ;;
+  until-done) if [ "${2:-}" = off ]; then rm -f "$S/until-done"; else touch "$S/until-done"; fi ;;
+  off) [ -f "$S/stuck" ] && { echo "실패"; exit 1; }; rm -f "$S/active" "$S/until-done" ;;
 esac
 ACTIVE=; [ -f "$S/active" ] && ACTIVE=1
 [ "$1" = status ] && [ -f "$S/slow" ] && sleep 1
 if [ "$ACTIVE" ]; then
   say "켜짐: 충전 중이라 끌 때까지 계속 작동합니다." "On: Plugged in."
-  [ -f "$S/until" ] && say "작업이 끝나면 끄기: 작업이 시작되기를 기다립니다." "Off when work ends: Waiting for work to start."
+  [ -f "$S/until-done" ] && say "작업이 끝나면 끄기: 작업이 시작되기를 기다립니다." "Off when work ends: Waiting for work to start."
 else say "꺼짐: 외장 모니터 없이 덮으면 잠듭니다." "Off: Sleeps when closed."; fi
 echo "Now drawing from 'AC Power'"
 M

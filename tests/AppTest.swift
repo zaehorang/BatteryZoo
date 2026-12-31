@@ -85,9 +85,12 @@ Task {
     answer = .alertSecondButtonReturn
     click(x: 268, y: 12 + 12 + 124 - 13 + 15 + 14 + 20); await settle()
     ok("허용이 없으면 묻고, 취소하면 켜지 않는다", alerts.count == 1 && app.state == .off)
-    answer = .alertFirstButtonReturn
+    answer = .alertFirstButtonReturn; fake("refuse", "")
     app.turnOn(); await settle()
-    ok("계속을 누르면 설정하고 켠다", alerts.count == 2 && app.state == .on)
+    ok("암호를 취소하면 오류로 알리지 않는다", alerts.count == 2 && app.state == .off)
+    try! FileManager.default.removeItem(atPath: stateFolder + "refuse")
+    app.turnOn(); await settle()
+    ok("계속을 누르면 설정하고 켠다", alerts.count == 3 && app.state == .on)
     ok("켤 때 움직인다", app.animation != nil)
     let first = pixels(); await wait(1)
     ok("움직이는 동안 그림이 바뀐다", first != pixels())
@@ -105,6 +108,9 @@ Task {
     ok("작업이 끝나면 끄기는 처음에 꺼져 있다", !app.model.untilDone)
     app.setUntilDone(true); await settle()
     ok("켜진 채로 고르면 바로 적용된다", app.model.untilDone && app.status!.contains(Text.untilDonePrefix))
+    ok("작업을 기다린다고 안내한다", app.model.ruleText == Text.ruleWaiting)
+    fake("until-done", "1"); app.render()
+    ok("작업을 보면 끝날 때 꺼진다고 안내한다", app.model.ruleText == Text.ruleWork)
     app.setUntilDone(false); await settle()
     ok("다시 누르면 풀린다", !app.model.untilDone && !app.status!.contains(Text.untilDonePrefix))
 
