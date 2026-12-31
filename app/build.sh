@@ -59,7 +59,7 @@ rm "$OUT/$NAME"-{arm64,x86_64}
 ZIP="$OUT/$NAME.zip"    # 최신 버전 내려받기 주소가 바뀌지 않게 이름에 버전을 넣지 않는다.
 if [ "$MODE" = release ]; then
   codesign --force --options runtime --timestamp --sign "$SIGN" "$APP"
-  ditto -c -k --keepParent "$APP" "$ZIP"
+  ditto -c -k --norsrc --noextattr --keepParent "$APP" "$ZIP"
   xcrun notarytool submit "$ZIP" --keychain-profile "$NOTARY_PROFILE" --wait
   xcrun stapler staple "$APP"
   spctl --assess --type execute -v "$APP"
@@ -67,5 +67,5 @@ else
   codesign --force --sign "$SIGN" "$APP"
 fi
 rm -f "$ZIP"
-ditto -c -k --keepParent "$APP" "$ZIP"
+ditto -c -k --norsrc --noextattr --keepParent "$APP" "$ZIP"
 echo "$ZIP"
