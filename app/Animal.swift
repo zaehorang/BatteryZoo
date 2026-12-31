@@ -4,9 +4,9 @@ struct Animal {
     let name: String
 
     static let all = [
-        Animal(id: "tiger", name: "호랑이"), Animal(id: "dragon", name: "용"), Animal(id: "rabbit", name: "토끼"),
-        Animal(id: "pomeranian", name: "포메라니안"), Animal(id: "turtle", name: "거북이"), Animal(id: "cat", name: "고양이"),
-        Animal(id: "fox", name: "여우"), Animal(id: "panda", name: "판다"), Animal(id: "frog", name: "개구리"),
-        Animal(id: "owl", name: "부엉이"), Animal(id: "pig", name: "돼지"),
+        Animal(id: "tiger", name: t("호랑이", "Tiger")), Animal(id: "dragon", name: t("용", "Dragon")), Animal(id: "rabbit", name: t("토끼", "Rabbit")),
+        Animal(id: "pomeranian", name: t("포메라니안", "Pomeranian")), Animal(id: "turtle", name: t("거북이", "Turtle")), Animal(id: "cat", name: t("고양이", "Cat")),
+        Animal(id: "fox", name: t("여우", "Fox")), Animal(id: "panda", name: t("판다", "Panda")), Animal(id: "frog", name: t("개구리", "Frog")),
+        Animal(id: "owl", name: t("부엉이", "Owl")), Animal(id: "pig", name: t("돼지", "Pig")),
     ]
 }

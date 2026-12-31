@@ -22,6 +22,9 @@ func settle() async { await wait(0.2); while app.busy { await wait(0.05) } }
 func fake(_ name: String, _ text: String) { try! text.write(toFile: stateFolder + name, atomically: true, encoding: .utf8) }
 func pixels() -> Data? { app.item.button?.image?.tiffRepresentation }
 
+func texts() -> String { (app.item.menu!.items + app.animalMenu.items).map(\.title).joined() + (app.item.button?.toolTip ?? "") }
+func english() -> Bool { !texts().contains { ("가"..."힣").contains($0) } }
+
 // 알림창이 뜨면 기록하고 answer로 닫는다.
 let closer = Timer(timeInterval: 0.1, repeats: true) { _ in
     MainActor.assumeIsolated {
@@ -35,6 +38,15 @@ RunLoop.main.add(closer, forMode: .common)
 
 Task {
     await wait(0.5)
+    if !korean {    // 영어로 띄웠을 때는 글만 본다.
+        fake("allowed", "")
+        ok("꺼졌을 때 메뉴가 영어다", app.state == .off && entry("Turn On") != nil && english())
+        click("Turn On Until Claude and Codex Finish"); await settle()
+        ok("켜졌을 때 메뉴가 영어다", app.state == .on && entry("On for 0m") != nil && entry("Waiting for work") != nil && english())
+        click("Turn Off"); await settle()
+        ok("영어로도 끌 수 있다", app.state == .off)
+        exit(fails == 0 ? 0 : 1)
+    }
     ok("꺼짐으로 시작한다", app.state == .off && entry("켜기") != nil && entry("끄기") == nil)
     ok("동물 11마리를 고를 수 있다", app.animalMenu.items.count == 11)
 

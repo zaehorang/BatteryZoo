@@ -10,6 +10,7 @@ nonisolated func run(_ arguments: [String]) -> (code: Int32, output: String) {
     let pipe = Pipe()
     process.executableURL = URL(fileURLWithPath: "/bin/bash")
     process.arguments = [script] + arguments
+    process.environment = ProcessInfo.processInfo.environment.merging(["KEEP_AWAKE_LANG": korean ? "ko" : "en"]) { $1 }
     process.standardOutput = pipe
     process.standardError = pipe
     do { try process.run() } catch { return (-1, error.localizedDescription) }
@@ -36,7 +37,7 @@ func elapsed() -> String? {
     let active = numbers("active")
     guard active.count == 3 else { return nil }
     let minutes = max(0, Int(Date().timeIntervalSince1970 - active[2]) / 60)
-    return minutes < 60 ? "\(minutes)분" : "\(minutes / 60)시간 \(minutes % 60)분"
+    return Text.duration(minutes: minutes)
 }
 
 final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
@@ -50,7 +51,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var animation: Timer?
     var lastMotion = Date()
     let animalMenu = NSMenu()
-    let animalItem = NSMenuItem(title: "동물", action: nil, keyEquivalent: "")
+    let animalItem = NSMenuItem(title: Text.animal, action: nil, keyEquivalent: "")
     var animalMenuOpen = false
     var appearanceObserver: NSKeyValueObservation?
 
@@ -109,18 +110,18 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard !busy, let menu = item.menu else { return }
         guard let status else {
             menu.removeAllItems()
-            add("상태를 확인하는 중", nil)
+            add(Text.checking, nil)
             menu.addItem(.separator())
-            add("아이콘 종료", #selector(quit))
+            add(Text.quit, #selector(quit))
             return
         }
         let lines = status.split(separator: "\n").map(String.init)
-        let line = lines.first ?? "상태를 읽지 못했습니다."
-        let untilDone = lines.first { $0.hasPrefix("작업이 끝나면 끄기: ") }
-        let on = line.hasPrefix("켜짐"), off = line.hasPrefix("꺼짐")
-        let title = on ? "켜짐" + (elapsed().map { " · 켠 지 \($0)" } ?? "") : off ? "꺼짐" : "확인 필요"
+        let line = lines.first ?? Text.unreadable
+        let untilDone = lines.first { $0.hasPrefix(Text.untilDonePrefix) }
+        let on = line.hasPrefix(Text.onPrefix), off = line.hasPrefix(Text.offPrefix)
+        let title = on ? Text.on(for: elapsed()) : off ? Text.off : Text.attention
         energy = keepAwakeEnergy(status: status)
-        let label = "잠자기 방지 \(title)"
+        let label = "\(Text.keepAwake): \(title)"
         item.button?.toolTip = label
         item.button?.setAccessibilityLabel(label)
         show(on ? .on : off ? .off : .unknown)
@@ -129,29 +130,29 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         guard !animalMenuOpen else { return }  // 다시 만들면 고르던 하위 메뉴가 닫힌다.
         menu.removeAllItems()
-        menu.addItem(.sectionHeader(title: "잠자기 방지"))
+        menu.addItem(.sectionHeader(title: Text.keepAwake))
         add(title, nil)
         let detail = on || off ? String(line.drop { $0 != ":" }.dropFirst(2)) : line
         for sentence in detail.components(separatedBy: ". ") { add(sentence, nil) }
         if let untilDone { add(String(untilDone.drop { $0 != ":" }.dropFirst(2)), nil) }
         menu.addItem(.separator())
         if !on {
-            add("켜기", #selector(turnOn))
-            add("Claude·Codex 작업이 끝날 때까지 켜기", #selector(turnOnUntilDone))
+            add(Text.turnOn, #selector(turnOn))
+            add(Text.turnOnUntilDone, #selector(turnOnUntilDone))
         }
-        if !off { add("끄기", #selector(turnOff)) }
+        if !off { add(Text.turnOff, #selector(turnOff)) }
         if on {
-            let entry = add("Claude·Codex 작업이 끝나면 끄기", #selector(toggleUntilDone))
+            let entry = add(Text.turnOffWhenDone, #selector(toggleUntilDone))
             entry.state = untilDone == nil ? .off : .on
         }
         menu.addItem(.separator())
         animalItem.isEnabled = true
         menu.addItem(animalItem)
-        let motion = add(reduceMotion ? "움직이기 (macOS 동작 줄이기가 켜져 있음)" : "움직이기", reduceMotion ? nil : #selector(toggleMotion))
+        let motion = add(reduceMotion ? Text.animateReduced : Text.animate, reduceMotion ? nil : #selector(toggleMotion))
         motion.state = motionOff || reduceMotion ? .off : .on
-        add("로그인할 때 열기", #selector(toggleLogin)).state = SMAppService.mainApp.status == .enabled ? .on : .off
-        add("제거 준비…", #selector(uninstall))
-        add("아이콘 종료", #selector(quit))
+        add(Text.openAtLogin, #selector(toggleLogin)).state = SMAppService.mainApp.status == .enabled ? .on : .off
+        add(Text.uninstall, #selector(uninstall))
+        add(Text.quit, #selector(quit))
     }
 
     @discardableResult
@@ -237,17 +238,17 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func toggleLogin() {
         let login = SMAppService.mainApp
         do { if login.status == .enabled { try login.unregister() } else { try login.register() } }
-        catch { alert("로그인할 때 열기를 바꾸지 못했습니다", error.localizedDescription) }
+        catch { alert(Text.openAtLoginFailed, error.localizedDescription) }
     }
 
     // 앱만 지우면 켜 둔 상태와 암호 없이 켜는 허용이 맥에 남는다.
     @objc func uninstall() {
-        guard !busy, alert("맥에 남긴 설정을 지울까요?",
-                           "잠자기 방지를 끄고, 암호 없이 켜고 끄는 허용과 자동 실행을 없앱니다. 관리자 암호가 필요합니다. 끝나면 앱을 휴지통에 버리면 됩니다.",
-                           confirm: "지우고 종료") else { return }
+        guard !busy, alert(Text.uninstallTitle,
+                           Text.uninstallDetail,
+                           confirm: Text.uninstallConfirm) else { return }
         Task {
             let result = await perform(["uninstall"])
-            guard result.code == 0 else { alert("설정을 지우지 못했습니다", result.output); return }
+            guard result.code == 0 else { alert(Text.uninstallFailed, result.output); return }
             if SMAppService.mainApp.status == .enabled { try? await SMAppService.mainApp.unregister() }
             NSApp.terminate(nil)
         }
@@ -258,15 +259,15 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         Task {
             var result = await perform(command)
             if result.code == 3 {  // 암호 없이 켜는 허용이 아직 없다.
-                guard alert("처음 한 번 관리자 암호가 필요합니다",
-                            "맥을 덮어도 깨어 있게 하는 설정(pmset disablesleep)만 앞으로 암호 없이 켜고 끄도록 허용합니다. 이 앱은 암호를 보거나 저장하지 않습니다.",
-                            confirm: "계속") else { return }
+                guard alert(Text.setupTitle,
+                            Text.setupDetail,
+                            confirm: Text.setupConfirm) else { return }
                 result = await perform(["setup"])
                 if result.code == 0 { result = await perform(command) }
             }
             if result.code != 0 {
-                let title = ["on": "잠자기 방지를 켜지 못했습니다", "off": "잠자기 방지를 끄지 못했습니다"][command[0]]
-                alert(title ?? "작업이 끝나면 끄기를 바꾸지 못했습니다", result.output)
+                let title = ["on": Text.turnOnFailed, "off": Text.turnOffFailed][command[0]]
+                alert(title ?? Text.untilDoneFailed, result.output)
             }
         }
     }
@@ -278,7 +279,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         animation?.invalidate()
         animation = nil
         item.button?.image = symbol("hourglass")
-        item.button?.toolTip = "바꾸는 중"
+        item.button?.toolTip = Text.working
         item.menu?.items.forEach { $0.isEnabled = false }
         let (result, new) = await Task.detached { (run(command), run(["status"]).output) }.value
         busy = false
@@ -295,7 +296,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         alert.informativeText = text
         if let confirm {
             alert.addButton(withTitle: confirm)
-            alert.addButton(withTitle: "취소")
+            alert.addButton(withTitle: Text.cancel)
         }
         NSApp.activate()
         return alert.runModal() == .alertFirstButtonReturn

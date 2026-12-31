@@ -7,6 +7,7 @@ T=$(mktemp -d); trap 'rm -rf "$T"; defaults delete keep-awake.test >/dev/null 2>
 APP="$T/Test.app"; export S="$T/home/.local/state/keep-awake"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$S"
 cat > "$APP/Contents/Resources/keep-awake.sh" <<'M'
+say() { if [ "$KEEP_AWAKE_LANG" = ko ]; then echo "$1"; else echo "$2"; fi; }
 case "$1" in
   setup) touch "$S/allowed"; exit ;;
   on) [ -f "$S/allowed" ] || { echo "setup을 먼저 실행하세요."; exit 3; }
@@ -17,13 +18,17 @@ esac
 ACTIVE=; [ -f "$S/active" ] && ACTIVE=1
 [ "$1" = status ] && [ -f "$S/slow" ] && sleep 1
 if [ "$ACTIVE" ]; then
-  echo "켜짐: 충전 중이라 끌 때까지 계속 작동합니다."
-  [ -f "$S/until" ] && echo "작업이 끝나면 끄기: 작업이 시작되기를 기다립니다."
-else echo "꺼짐: 외장 모니터 없이 덮으면 잠듭니다."; fi
+  say "켜짐: 충전 중이라 끌 때까지 계속 작동합니다." "On: Plugged in."
+  [ -f "$S/until" ] && say "작업이 끝나면 끄기: 작업이 시작되기를 기다립니다." "Off when work ends: Waiting for work to start."
+else say "꺼짐: 외장 모니터 없이 덮으면 잠듭니다." "Off: Sleeps when closed."; fi
 echo "Now drawing from 'AC Power'"
 M
 /usr/libexec/PlistBuddy -c "Add CFBundleIdentifier string keep-awake.test" -c "Add CFBundleExecutable string Test" \
-  -c "Add CFBundlePackageType string APPL" "$APP/Contents/Info.plist" >/dev/null
+  -c "Add CFBundlePackageType string APPL" -c "Add CFBundleDevelopmentRegion string en" \
+  -c "Add CFBundleLocalizations array" -c "Add CFBundleLocalizations:0 string en" -c "Add CFBundleLocalizations:1 string ko" "$APP/Contents/Info.plist" >/dev/null
 cp tests/AppTest.swift "$T/main.swift"
-swiftc -swift-version 6 -default-isolation MainActor app/App.swift app/Animal.swift app/Motion.swift "$T/main.swift" -o "$APP/Contents/MacOS/Test"
-CFFIXED_USER_HOME="$T/home" "$APP/Contents/MacOS/Test"
+swiftc -swift-version 6 -default-isolation MainActor app/App.swift app/Text.swift app/Animal.swift app/Motion.swift "$T/main.swift" -o "$APP/Contents/MacOS/Test"
+export CFFIXED_USER_HOME="$T/home"
+"$APP/Contents/MacOS/Test" -AppleLanguages "(ja)"    # 한국어가 아니면 영어
+rm -f "$S"/*
+"$APP/Contents/MacOS/Test" -AppleLanguages "(ko)"

@@ -4,7 +4,7 @@
 #         build.sh release   Developer ID 인증서와 notarytool 인증 정보가 있을 때만: 서명과 Apple 공증
 #         build.sh images    아이콘과 README 그림을 다시 그린다
 set -euo pipefail
-NAME=BatteryZoo    # 앱 이름. 바꾸면 README도 고친다.
+NAME=BatteryZoo    # 앱 이름. 바꾸면 README와 Text.swift도 고친다.
 VERSION=0.1.0
 NOTARY_PROFILE=keep-awake    # xcrun notarytool store-credentials로 저장한 이름
 cd "$(dirname "$0")"
@@ -16,7 +16,7 @@ mkdir -p "$OUT"
 if [ "$MODE" = images ]; then
   T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
   mkdir "$T/icon.iconset"
-  swiftc -swift-version 6 -default-isolation MainActor Animal.swift Motion.swift make-images.swift -o "$T/make-images"
+  swiftc -swift-version 6 -default-isolation MainActor Text.swift Animal.swift Motion.swift make-images.swift -o "$T/make-images"
   (cd "$T" && ./make-images)
   iconutil -c icns "$T/icon.iconset" -o AppIcon.icns
   cp "$T/animals.gif" animals.gif
@@ -43,14 +43,15 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$VERSION</string>
 <key>CFBundleVersion</key><string>$VERSION</string>
-<key>CFBundleDevelopmentRegion</key><string>ko</string>
+<key>CFBundleDevelopmentRegion</key><string>en</string>
+<key>CFBundleLocalizations</key><array><string>en</string><string>ko</string></array>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSUIElement</key><true/>
 </dict></plist>
 PLIST
 for ARCH in arm64 x86_64; do
   swiftc -O -swift-version 6 -default-isolation MainActor -target $ARCH-apple-macosx14.0 \
-    main.swift App.swift Animal.swift Motion.swift -o "$OUT/$NAME-$ARCH"
+    main.swift App.swift Text.swift Animal.swift Motion.swift -o "$OUT/$NAME-$ARCH"
 done
 lipo -create "$OUT/$NAME"-{arm64,x86_64} -output "$APP/Contents/MacOS/$NAME"
 rm "$OUT/$NAME"-{arm64,x86_64}

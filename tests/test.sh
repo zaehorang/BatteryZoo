@@ -3,7 +3,7 @@
 set -u
 SRC="$(cd "$(dirname "$0")/.." && pwd)/skills/keep-awake/scripts/keep-awake.sh"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
-export T HOME="$T/home"
+export T HOME="$T/home" KEEP_AWAKE_LANG=ko
 mkdir -p "$T/bin" "$T/app" "$HOME"
 S="$T/app/keep-awake.sh"; STATE="$HOME/.local/state/keep-awake"
 
@@ -109,5 +109,18 @@ reset; run until-done
 ok "꺼져 있으면 until-done을 거부한다" '[ $code = 1 ] && [ ! -f "$STATE/until-done" ]'
 reset; run on; echo "<string>/old/keep-awake.sh</string>" > "$T/loaded"; run on
 ok "옛 위치에서 돌던 자동 꺼짐을 새 사본으로 바꾼다" 'grep -qF "$STATE/keep-awake.sh" "$T/loaded"'
+
+export KEEP_AWAKE_LANG=en
+english() { ! printf %s "$out" | LC_ALL=en_US.UTF-8 grep -q '[가-힣]'; }
+reset; run on --until-done
+ok "영어로 켜짐을 알린다" '[[ "$out" == On:*"Off when work ends: "* ]] && english'
+echo Battery > "$T/power"; run status
+ok "영어로 배터리 상태를 알린다" '[[ "$out" == "On: Running on battery."* ]] && english'
+run off
+ok "영어로 꺼짐을 알린다" '[[ "$out" == Off:* ]] && english'
+echo 1 > "$T/flag"; run status
+ok "영어로 주의를 알린다" '[[ "$out" == Warning:* ]] && english'
+echo 0 > "$T/flag"; rm "$T/allowed"; run on
+ok "영어로 켜지 못한 까닭을 알린다" '[ $code = 3 ] && [[ "$out" == "Could not turn on."* ]] && english'
 
 [ $fails = 0 ] && echo "모두 통과" || { echo "$fails개 실패"; exit 1; }

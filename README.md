@@ -1,76 +1,84 @@
 # BatteryZoo
 
-맥북을 덮어도 잠들지 않게 켜고 끄는 메뉴 막대 앱과 에이전트용 스킬입니다. 긴 빌드나 코딩 에이전트를 돌려 두고 덮개를 닫을 때 씁니다.
+**English** · [한국어](README.ko.md)
 
-![동물 11마리가 깨어나 눈에 불꽃이 붙고, 힘이 빠지면 졸다가, 하품하고 잠든다](app/animals.gif)
+A menu bar app that keeps your Mac awake with the lid closed.
 
-- 켜면 눈에 불꽃이 붙고, 끄면 하품하고 잠듭니다. 동물 11마리 중에서 고를 수 있고 깨어나는 동작이 저마다 다릅니다.
-- 배터리로 버틸 시간이나 배터리가 줄면 불꽃이 작아지고 꾸벅꾸벅 좁니다.
-- 평소에는 1분에 한 번쯤만 움직입니다. 메뉴의 **움직이기**로 끌 수 있고, macOS의 "동작 줄이기"를 켜 두면 움직이지 않습니다.
-- 충전 중에는 끌 때까지 켜져 있습니다.
-- 충전기를 빼면 4시간 뒤, 또는 배터리가 20% 이하가 되면 저절로 꺼집니다.
-- **Claude·Codex 작업이 끝나면 끄기**를 고르면, 이 맥의 Claude Code와 Codex가 모두 3분 동안 쉴 때 꺼집니다. 덮어 둔 맥은 그때 잠듭니다. 두 도구의 설정은 바꾸지 않습니다.
+It also comes with a skill, so you can turn it on and off by asking your coding agent. Use it when you leave a long build or a coding agent running and want to close the lid.
 
-> **켠 채로 가방에 넣지 마세요.** 덮어도 맥이 계속 돌아 뜨거워질 수 있고, 온도를 보고 꺼지는 기능은 없습니다.
+![Eleven animals wake up with flames in their eyes, doze off as energy runs low, then yawn and fall asleep](app/animals.gif)
 
-## 앱 설치
+- When it is on, your animal's eyes light up with flames. When you turn it off, it yawns and falls asleep. Pick from 11 animals, each with its own way of waking up.
+- As the battery or the battery time limit runs down, the flames shrink and the animal starts to nod off.
+- It normally moves only about once a minute. You can turn this off with **Animate** in the menu, and it stays still when Reduce Motion is on in macOS.
+- While plugged in, it stays on until you turn it off.
+- After you unplug, it turns itself off after 4 hours, or sooner if the battery reaches 20%.
+- Choose **Turn Off When Claude and Codex Finish** and it turns off once Claude Code and Codex on this Mac have both been idle for 3 minutes. If the lid is closed, the Mac then goes to sleep. It does not change the settings of either tool.
 
-macOS 14 이상이 필요합니다.
+> **Do not put your Mac in a bag while this is on.** It keeps running with the lid closed and can get hot, and nothing turns it off based on temperature.
 
-1. [Releases](https://github.com/zaehorang/BatteryZoo/releases)에서 zip을 내려받아 풀고, `BatteryZoo.app`을 응용 프로그램 폴더로 옮겨 엽니다.
-2. Apple의 확인(공증)을 받지 않은 앱이라 처음에는 macOS가 막습니다. 경고를 닫고 **시스템 설정 > 개인정보 보호 및 보안**에서 **그래도 열기**를 누릅니다. 이 단추는 앱을 열어 본 뒤 약 1시간 동안 보입니다. ([Apple 안내](https://support.apple.com/ko-kr/guide/mac-help/mh40616/mac))
-3. 메뉴 막대의 동물을 누르고 **켜기**를 고릅니다. 처음 한 번만 관리자 암호를 묻습니다.
+## Install the app
 
-내려받은 파일을 믿기 어렵다면 코드를 보고 `app/build.sh`로 직접 만들어 쓸 수 있습니다. Xcode가 필요합니다.
+Requires macOS 14 or later.
 
-## 스킬 설치
+1. Download the zip from [Releases](https://github.com/zaehorang/BatteryZoo/releases), unzip it, move `BatteryZoo.app` to your Applications folder, and open it.
+2. The app is not notarized by Apple, so macOS blocks it the first time. Close the warning, go to **System Settings > Privacy & Security**, and click **Open Anyway**. The button is there for about an hour after you try to open the app. ([Apple's guide](https://support.apple.com/guide/mac-help/mh40616/mac))
+3. Click the animal in the menu bar and choose **Turn On**. It asks for an administrator password the first time only.
 
-Claude Code, Codex처럼 `SKILL.md`를 읽는 에이전트에서 "turn on", "잠자기 방지 꺼 줘"처럼 말해 쓸 수 있습니다. 앱 없이도 작동하고, 앱과 함께 쓰면 상태를 공유합니다.
+The app is in English and Korean. It follows your Mac's language and uses English for anything other than Korean.
+
+If you would rather not trust the download, read the code and build it yourself with `app/build.sh`. You need Xcode.
+
+## Install the skill
+
+Works with agents that read `SKILL.md`, such as Claude Code and Codex. Say things like "turn on" or "keep my Mac awake". It works without the app, and shares its state with the app if you use both.
 
 ```bash
 npx skills add zaehorang/BatteryZoo
 ```
 
-## 맥에서 바뀌는 것
+## What changes on your Mac
 
-| 위치 | 내용 |
+| Location | What it is |
 |---|---|
-| `pmset disablesleep` | 켜면 1, 끄면 0. 잠자기를 막는 macOS 설정 |
-| `/etc/sudoers.d/keep-awake` | 위 설정을 켜고 끄는 두 명령만 암호 없이 실행하도록 허용 |
-| `~/Library/LaunchAgents/local.keep-awake.plist` | 켜져 있는 동안 30초마다 자동 꺼짐을 확인 |
-| `~/.local/state/keep-awake/` | 켠 시각과 자동 꺼짐 스크립트 |
+| `pmset disablesleep` | 1 when on, 0 when off. The macOS setting that prevents sleep |
+| `/etc/sudoers.d/keep-awake` | Allows only the two commands that switch this setting to run without a password |
+| `~/Library/LaunchAgents/local.keep-awake.plist` | Checks every 30 seconds, while on, whether it is time to turn off |
+| `~/.local/state/keep-awake/` | When it was turned on, and the script that turns it off |
 
-앱은 관리자 암호를 보거나 저장하지 않으며 네트워크를 쓰지 않습니다.
+The app never sees or stores your administrator password, and it does not use the network.
 
-### 작업이 끝났는지 아는 방법
+### How it knows the work is done
 
-켜 둔 동안 30초마다 Claude Code의 세션 상태(`~/.claude/sessions`)와 Codex가 열어 둔 작업 기록(`~/.codex/sessions`)을 이 맥에서만 읽습니다. 두 형식 모두 공식 문서에 없어서 도구가 업데이트되면 맞지 않을 수 있습니다. 확실하지 않은 상태는 작업 중으로 봅니다.
+While it is on, it reads Claude Code's session status (`~/.claude/sessions`) and the logs Codex has open (`~/.codex/sessions`) every 30 seconds, on this Mac only. Neither format is officially documented, so an update to either tool may break this. Anything unclear counts as still working.
 
-- Claude가 답이나 허락을 기다리는 동안은 끝난 것으로 보지 않습니다.
-- 켠 뒤에 작업을 한 번이라도 봐야 꺼집니다.
-- 원격으로 접속해 쓰던 세션이 쉬고 있으면 맥이 잠들어 연결이 끊깁니다.
+- Claude waiting for your answer or permission does not count as done.
+- It only turns off after it has seen some work since you turned it on.
+- If you are connected remotely and that session is idle, the Mac goes to sleep and you are disconnected.
 
-## 제거
+## Uninstall
 
-앱 메뉴에서 **제거 준비…** 를 누른 뒤 앱을 휴지통에 버립니다. 스킬만 쓴다면 `scripts/keep-awake.sh uninstall`을 실행합니다. 앱만 지우면 위 설정이 남습니다.
+Choose **Remove Settings Before Uninstalling…** in the app menu, then move the app to the Trash. If you only use the skill, run `scripts/keep-awake.sh uninstall`. Deleting just the app leaves the settings above in place.
 
-문제가 생기면 터미널에서 `sudo pmset -a disablesleep 0`을 실행하면 원래대로 돌아갑니다.
+If something goes wrong, run `sudo pmset -a disablesleep 0` in Terminal to restore normal sleep.
 
-## 개발
+## Development
 
-Xcode가 필요합니다.
+You need Xcode.
 
 ```bash
-tests/test.sh         # 가짜 시스템 명령으로 스크립트 시험
-tests/app-test.sh     # 가짜 스크립트로 앱의 메뉴와 움직임 시험
+tests/test.sh         # test the script with fake system commands
+tests/app-test.sh     # test the app's menu and motion with a fake script
 app/build.sh          # build/BatteryZoo.app
-app/build.sh images   # 아이콘과 위 그림 다시 그리기
+app/build.sh images   # redraw the icon and the image above
 ```
 
-### 배포
+Visible text lives in `app/Text.swift`, and animal names in `app/Animal.swift`, with Korean and English side by side.
 
-`app/build.sh`의 `VERSION`을 바꾸고 실행하면 `build/BatteryZoo-<버전>.zip`이 만들어집니다. 이 파일을 Releases에 올립니다. Apple 인증서는 필요하지 않습니다.
+### Release
 
-## 라이선스
+Change `VERSION` in `app/build.sh` and run it to create `build/BatteryZoo-<version>.zip`, then upload that file to Releases. No Apple certificate is needed.
+
+## License
 
 MIT

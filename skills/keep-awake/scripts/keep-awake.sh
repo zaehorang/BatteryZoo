@@ -15,6 +15,12 @@ RULE=/etc/sudoers.d/keep-awake
 SELF="$(cd "$(dirname "$0")" && pwd -P)/$(basename "$0")"
 RUNNER="$STATE/keep-awake.sh"    # 자동 꺼짐이 실행하는 사본. 앱이나 스킬을 옮기거나 지워도 자동 꺼짐은 남는다.
 
+# 안내는 맥의 첫 번째 언어가 한국어면 한국어로, 아니면 영어로 한다. KEEP_AWAKE_LANG=ko나 en으로 정할 수 있다.
+KO=
+if [ "${1:-}" != tick ]; then
+  case "${KEEP_AWAKE_LANG:-$(/usr/bin/defaults read -g AppleLanguages 2>/dev/null | sed -n '2s/[^a-z]*\([a-z]*\).*/\1/p')}" in ko) KO=1 ;; esac
+fi
+say() { if [ "$KO" ]; then echo "$1"; else echo "$2"; fi; }
 die() { echo "$*" >&2; exit 1; }
 flag() { /usr/bin/pmset -g | awk '$1=="SleepDisabled"{v=$2} END{print v+0}'; }
 set_flag() { /usr/bin/sudo -n /usr/bin/pmset -a disablesleep "$1" >/dev/null 2>&1 && [ "$(flag)" = "$1" ]; }
@@ -131,33 +137,39 @@ tick() {
 status() {
   local span floor started since limit
   if [ "$(flag)" = 1 ] && loaded && read -r span floor started 2>/dev/null < "$ACTIVE"; then
-    limit="$(( span / 3600 ))시간 $(( span % 3600 / 60 ))분"
+    limit=$(say "$(( span / 3600 ))시간 $(( span % 3600 / 60 ))분" "$(( span / 3600 ))h $(( span % 3600 / 60 ))m")
     if on_battery; then
       since=$(cat "$UNPLUGGED" 2>/dev/null || date +%s)
-      echo "켜짐: 배터리로 작동 중입니다. $(date -r "$(( since + span ))" '+%m/%d %H:%M')에 꺼지고, 배터리가 ${floor}% 이하면 먼저 꺼집니다."
+      since=$(date -r "$(( since + span ))" '+%m/%d %H:%M')
+      say "켜짐: 배터리로 작동 중입니다. ${since}에 꺼지고, 배터리가 ${floor}% 이하면 먼저 꺼집니다." \
+        "On: Running on battery. Turns off at ${since}, or sooner if the battery reaches ${floor}%."
     else
-      echo "켜짐: 충전 중이라 끌 때까지 계속 작동합니다. 충전기를 빼면 ${limit} 뒤에 꺼지고, 배터리가 ${floor}% 이하면 먼저 꺼집니다."
+      say "켜짐: 충전 중이라 끌 때까지 계속 작동합니다. 충전기를 빼면 ${limit} 뒤에 꺼지고, 배터리가 ${floor}% 이하면 먼저 꺼집니다." \
+        "On: Plugged in, so it stays on until you turn it off. After unplugging, it turns off in ${limit}, or sooner if the battery reaches ${floor}%."
     fi
     if [ -s "$UNTIL_DONE" ]; then
-      echo "작업이 끝나면 끄기: Claude와 Codex가 모두 $(( GRACE / 60 ))분 동안 쉬면 꺼집니다."
+      say "작업이 끝나면 끄기: Claude와 Codex가 모두 $(( GRACE / 60 ))분 동안 쉬면 꺼집니다." \
+        "Off when work ends: Turns off once Claude and Codex have both been idle for $(( GRACE / 60 )) minutes."
     elif [ -f "$UNTIL_DONE" ]; then
-      echo "작업이 끝나면 끄기: 작업이 시작되기를 기다립니다."
+      say "작업이 끝나면 끄기: 작업이 시작되기를 기다립니다." "Off when work ends: Waiting for work to start."
     fi
-    echo "켠 지 $(( ($(date +%s) - started) / 3600 ))시간 ($(date -r "$started" '+%m/%d %H:%M')부터)"
+    limit=$(( ($(date +%s) - started) / 3600 )) since=$(date -r "$started" '+%m/%d %H:%M')
+    say "켠 지 ${limit}시간 (${since}부터)" "On for ${limit}h (since ${since})"
   elif [ "$(flag)" = 1 ]; then
-    echo "주의: 잠자기 방지가 켜져 있지만 자동 꺼짐이 작동하지 않습니다. off로 끄세요."
+    say "주의: 잠자기 방지가 켜져 있지만 자동 꺼짐이 작동하지 않습니다. off로 끄세요." \
+      "Warning: Keep-awake is on, but automatic turn-off is not working. Turn it off with off."
   else
-    echo "꺼짐: 외장 모니터 없이 덮으면 잠듭니다."
+    say "꺼짐: 외장 모니터 없이 덮으면 잠듭니다." "Off: The Mac sleeps when you close the lid without an external display."
   fi
   /usr/bin/pmset -g batt | sed -n '1p;2p'
 }
 
 until_done() {
   case "${1:-}" in
-    "") [ -f "$ACTIVE" ] || die "먼저 on으로 켜세요."; load_agent || die "자동 꺼짐을 준비하지 못했습니다."
+    "") [ -f "$ACTIVE" ] || die "$(say "먼저 on으로 켜세요." "Turn it on first with on.")"; load_agent || die "$(say "자동 꺼짐을 준비하지 못했습니다." "Could not set up automatic turn-off.")"
         : > "$UNTIL_DONE"; track_work ;;
     off) rm -f "$UNTIL_DONE" ;;
-    *) die "until-done 또는 until-done off로 적으세요." ;;
+    *) die "$(say "until-done 또는 until-done off로 적으세요." "Use until-done or until-done off.")" ;;
   esac
   status
 }
@@ -168,21 +180,21 @@ on() {
     if [ "$arg" = --until-done ]; then until_done=1; else args+=("$arg"); fi
   done
   span=${args[0]:-4h} floor=${args[1]:-20}
-  [[ "$span" =~ ^([1-9][0-9]{0,3})([hm])$ ]] || die "시간은 4h 또는 30m처럼 적으세요."
+  [[ "$span" =~ ^([1-9][0-9]{0,3})([hm])$ ]] || die "$(say "시간은 4h 또는 30m처럼 적으세요." "Write the time like 4h or 30m.")"
   secs=$(( BASH_REMATCH[1] * 60 )); [ "${BASH_REMATCH[2]}" = h ] && secs=$(( secs * 60 ))
-  [ "$secs" -le 86400 ] || die "배터리로는 24시간까지만 정할 수 있습니다."
+  [ "$secs" -le 86400 ] || die "$(say "배터리로는 24시간까지만 정할 수 있습니다." "The battery time limit can be at most 24 hours.")"
   floor=${floor%\%}
-  [[ "$floor" =~ ^[1-9][0-9]$ ]] || die "배터리 하한은 10에서 99 사이로 적으세요."
+  [[ "$floor" =~ ^[1-9][0-9]$ ]] || die "$(say "배터리 하한은 10에서 99 사이로 적으세요." "The battery floor must be between 10 and 99.")"
   mkdir -p "$STATE"
   rm -f "$UNPLUGGED" "$UNTIL_DONE"
-  echo "$secs $floor $(date +%s)" > "$ACTIVE.tmp" && mv "$ACTIVE.tmp" "$ACTIVE" || die "상태 파일을 쓰지 못했습니다."
+  echo "$secs $floor $(date +%s)" > "$ACTIVE.tmp" && mv "$ACTIVE.tmp" "$ACTIVE" || die "$(say "상태 파일을 쓰지 못했습니다." "Could not write the state file.")"
   track_power
-  if expired; then rm -f "$ACTIVE"; die "배터리가 이미 ${floor}% 이하라서 켜지 않았습니다."; fi
+  if expired; then rm -f "$ACTIVE"; die "$(say "배터리가 이미 ${floor}% 이하라서 켜지 않았습니다." "Not turned on. The battery is already at or below ${floor}%.")"; fi
   # 자동 꺼짐이 준비된 뒤에만 켠다.
-  load_agent || { rm -f "$ACTIVE" "$UNPLUGGED" "$UNTIL_DONE"; unload_agent; die "자동 꺼짐을 준비하지 못해 켜지 않았습니다."; }
+  load_agent || { rm -f "$ACTIVE" "$UNPLUGGED" "$UNTIL_DONE"; unload_agent; die "$(say "자동 꺼짐을 준비하지 못해 켜지 않았습니다." "Not turned on. Could not set up automatic turn-off.")"; }
   set_flag 1 || {
     rm -f "$ACTIVE" "$UNPLUGGED" "$UNTIL_DONE"; unload_agent
-    echo "켜지 못했습니다. 처음이라면 setup을 먼저 실행하세요." >&2
+    say "켜지 못했습니다. 처음이라면 setup을 먼저 실행하세요." "Could not turn on. If this is the first time, run setup first." >&2
     exit 3    # 앱은 3을 받으면 setup을 권한다.
   }
   if [ -n "$until_done" ]; then : > "$UNTIL_DONE"; track_work; fi
@@ -191,7 +203,7 @@ on() {
 
 off() {
   if [ "$(flag)" = 1 ]; then
-    set_flag 0 || die "끄지 못했습니다. 터미널에서 sudo pmset -a disablesleep 0 을 실행하세요."
+    set_flag 0 || die "$(say "끄지 못했습니다. 터미널에서 sudo pmset -a disablesleep 0 을 실행하세요." "Could not turn off. Run sudo pmset -a disablesleep 0 in Terminal.")"
     rm -f "$ACTIVE" "$UNPLUGGED" "$UNTIL_DONE"; unload_agent
     status
     sleep_if_closed
@@ -207,21 +219,23 @@ setup() {
   # 이름에 점이나 한글이 있어도 되도록 사용자 번호로 적는다.
   line="#$(id -u) ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1"
   as_admin "umask 337; rm -f $tmp; echo '$line' > $tmp && /usr/sbin/visudo -cf $tmp && mv -f $tmp $RULE || { rm -f $tmp; exit 1; }" \
-    "맥북을 덮어도 깨어 있게 하는 설정을 앞으로 암호 없이 켜고 끄도록 허용합니다." || die "승인되지 않아 설정하지 않았습니다."
-  echo "설정했습니다. 이제 암호 없이 켜고 끌 수 있습니다."
+    "$(say "맥북을 덮어도 깨어 있게 하는 설정을 앞으로 암호 없이 켜고 끄도록 허용합니다." "This allows turning the stay-awake-with-lid-closed setting on and off without a password from now on.")" ||
+    die "$(say "승인되지 않아 설정하지 않았습니다." "Not approved, so nothing was set up.")"
+  say "설정했습니다. 이제 암호 없이 켜고 끌 수 있습니다." "Done. You can now turn it on and off without a password."
 }
 
 uninstall() {
   off
-  as_admin "rm -f $RULE" "암호 없이 켜고 끄는 허용을 없앱니다." || die "승인되지 않아 허용이 남아 있습니다."
+  as_admin "rm -f $RULE" "$(say "암호 없이 켜고 끄는 허용을 없앱니다." "This removes the permission to turn it on and off without a password.")" ||
+    die "$(say "승인되지 않아 허용이 남아 있습니다." "Not approved, so the permission is still in place.")"
   rm -rf "$STATE"
-  echo "허용을 없앴습니다."
+  say "허용을 없앴습니다." "Permission removed."
 }
 
-[ "$(uname)" = Darwin ] || die "맥에서만 쓸 수 있습니다."
+[ "$(uname)" = Darwin ] || die "$(say "맥에서만 쓸 수 있습니다." "This only works on a Mac.")"
 case "${1:-status}" in
   on) shift; on "$@" ;;
   until-done) shift; until_done "$@" ;;
   off|status|setup|uninstall|tick) "$1" ;;
-  *) die "사용법: keep-awake.sh on [4h|30m] [배터리 하한%] [--until-done] | until-done [off] | off | status | setup | uninstall" ;;
+  *) die "$(say "사용법:" "Usage:") keep-awake.sh on [4h|30m] [$(say "배터리 하한" "battery floor")%] [--until-done] | until-done [off] | off | status | setup | uninstall" ;;
 esac
