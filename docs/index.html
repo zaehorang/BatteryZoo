@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>BatteryZoo</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="맥을 덮어도 잠들지 않게 해 주는 메뉴 막대 앱. A menu bar app that keeps your Mac awake with the lid closed.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://zaehorang.github.io/BatteryZoo/">
+<meta property="og:title" content="BatteryZoo: 덮어도 안 자쥬~ 배터리쥬!">
+<meta property="og:description" content="맥을 덮어도 잠들지 않게 해 주는 메뉴 막대 앱. Lid down. Eyes open.">
+<meta property="og:image" content="https://zaehorang.github.io/BatteryZoo/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<script>
+// 한국어와 영어를 함께 담고 html의 lang으로 하나만 보여 준다. #ko, #en으로 언어를 정해 보낼 수 있다.
+{
+  let saved = null;
+  try { saved = localStorage.getItem('lang'); } catch {}
+  const asked = location.hash.slice(1);
+  document.documentElement.lang = ['ko', 'en'].includes(asked) ? asked : saved || (navigator.language.startsWith('ko') ? 'ko' : 'en');
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Jua&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
+<style>
+/* 색은 앱의 무대와 같다. 켜짐이면 낮, 꺼짐이면 밤이고 페이지 전체가 함께 바뀐다. */
+:root{--orange:#ff7a1a;--night:#1b2d49;--deep:#14233b;--day:#9ed4f5;--dark:#14212e;--light:#eaf1fb;--sunny:#ffe27a}
+body{--sky:var(--day);--ink:var(--dark);--page:#fff;--soft:#e4f3fc;--sub:#4a5866;--rule:#cfdde8;--lid:#3f4f5e;--base:#5d6f80;color-scheme:light}
+body[data-on=false]{--sky:var(--night);--ink:var(--light);--page:var(--deep);--soft:#22385a;--sub:#b6c5da;--rule:#3a5076;--lid:#b3c0d2;--base:#8797ad;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:52px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--page);color:var(--ink);font:17px/1.6 'IBM Plex Sans KR','Apple SD Gothic Neo',sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:break-word}
+:root[lang=ko] body [lang=en],:root[lang=en] body [lang=ko]{display:none}
+section,header,footer,nav{padding-inline:max(16px,5vw)}
+section,header,nav,footer,.cage{transition:background-color .5s,color .5s}
+.in{max-width:1120px;margin:auto}
+h1,h2,h3{font-family:'Bagel Fat One','Apple SD Gothic Neo',sans-serif;font-weight:400;line-height:1.12;margin:0;text-wrap:balance}
+/* 한국어 제목은 획이 덜 뭉치는 Jua로 쓴다. */
+:root[lang=ko] :is(h1,h2,h3,.cage strong){font-family:Jua,'Apple SD Gothic Neo',sans-serif}
+h1{font-size:clamp(42px,7.4vw,84px);line-height:1.02}
+:root[lang=ko] h1{-webkit-text-stroke:.025em}
+h2{font-size:clamp(32px,4.8vw,52px)}
+h3{font-size:24px}
+p{margin:0}
+a{color:inherit;text-underline-offset:3px}
+canvas{display:block;aspect-ratio:1}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:3px solid var(--orange);outline-offset:3px}
+.lead{font-size:clamp(17px,2vw,21px);max-width:34em;margin-top:14px;text-wrap:balance}
+section{padding-block:clamp(64px,9vw,112px)}
+
+/* 맥의 메뉴 막대처럼 생긴 내비게이션 */
+nav{position:sticky;top:0;z-index:5;background:var(--page);font-size:15px}
+nav .in{display:flex;align-items:center;gap:22px;min-height:52px}
+nav a{text-decoration:none;min-height:44px;display:flex;align-items:center;white-space:nowrap}
+nav a:hover{text-decoration:underline}
+nav .name{font-weight:700;font-size:16px}
+nav .gap{margin-left:auto}
+#mini{width:28px;height:28px}
+#lang{min-height:44px;font-weight:600;white-space:nowrap}
+
+/* 첫 화면 */
+header{background:var(--sky);text-align:center;position:relative;overflow:hidden;padding-top:clamp(32px,5vw,56px)}
+header .lead{margin-inline:auto;font-weight:600}
+.do{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;margin-top:26px}
+.get{display:inline-flex;align-items:center;justify-content:center;min-height:58px;padding:0 28px;border-radius:18px;background:var(--orange);color:var(--dark);font-weight:700;font-size:18px;text-decoration:none;box-shadow:0 5px 0 #c4540a;white-space:nowrap}
+.get:hover{filter:brightness(1.06)}
+.get:active{transform:translateY(5px);box-shadow:none}
+.power{display:inline-flex;align-items:center;gap:14px;min-height:58px;padding:0 18px 0 22px;border-radius:18px;background:var(--page);font-weight:700}
+.sw{flex:none;width:52px;height:30px;border-radius:15px;background:#56688a;position:relative;transition:background-color .2s}
+.sw::after{content:"";position:absolute;width:24px;height:24px;border-radius:50%;background:#fff;left:3px;top:3px;transition:transform .2s}
+[aria-checked=true] .sw,.sw.on{background:var(--orange)}
+[aria-checked=true] .sw::after,.sw.on::after{transform:translateX(22px)}
+.fine{font-size:15px;margin-top:16px}
+.sun,.moon{position:absolute;left:clamp(-22px,7vw,130px);top:clamp(6px,5vw,64px);width:clamp(84px,14vw,180px)}
+.moon{padding:3%;width:clamp(64px,11vw,140px)}
+.clouds,.stars{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+body[data-on=true] :is(.moon,.stars),body[data-on=false] :is(.sun,.clouds){display:none}
+header .in{position:relative}
+.crew{display:flex;justify-content:center;align-items:flex-end;margin-top:clamp(8px,2vw,20px)}
+.crew button{flex:none;border-radius:30%}
+.crew canvas{width:100%;margin-bottom:-8.5%}
+.crew button:nth-child(1),.crew button:nth-child(5){width:17%}
+.crew button:nth-child(2),.crew button:nth-child(4){width:21%}
+.crew button:nth-child(3){width:30%;max-width:none}
+.crew,.mac{max-width:940px;margin-inline:auto}
+.mac{position:relative}
+.mac i{display:block;height:clamp(9px,1.7vw,18px);margin:0 1.4%;border-radius:12px 12px 0 0;background:var(--lid)}
+.mac b{display:block;height:clamp(14px,2.7vw,30px);margin-top:2px;border-radius:2px 2px 26px 26px;background:var(--base)}
+.mac b::after{content:"";display:block;width:16%;height:34%;margin:auto;border-radius:0 0 8px 8px;background:var(--lid)}
+header .mac{padding-bottom:clamp(26px,4vw,48px)}
+
+/* 동물원 */
+.zoo{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:36px}
+.cage{border-radius:26px;background:var(--night);color:var(--light);padding:14px 16px 20px;text-align:center;display:block;width:100%}
+.cage.up{background:var(--day);color:var(--dark)}
+body[data-on=false] .cage:not(.up){background:#0c1829}
+.cage canvas{width:min(100%,190px);margin:auto}
+.cage strong{display:block;font:400 23px/1.2 'Bagel Fat One','Apple SD Gothic Neo',sans-serif;margin-top:4px}
+.cage small{display:block;font-size:15px;line-height:1.45;margin-top:4px;min-height:2.9em}
+.cage.all{background:var(--sunny);color:var(--dark);display:grid;place-content:center;gap:10px}
+body[data-on=false] .cage.all{background:var(--sunny)}
+.cage.all strong{font-size:28px}
+
+/* 앱 화면과 배터리 */
+.soft{background:var(--soft)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:clamp(32px,6vw,88px);align-items:center}
+.facts{list-style:none;margin:28px 0 0;padding:0}
+.facts li{padding:14px 0;border-top:2px solid var(--rule)}
+.facts strong{display:block;font-size:19px}
+.facts li>span{color:var(--sub)}
+.try{margin-top:22px;background:var(--page);border-radius:22px;padding:18px 20px}
+.plug{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--soft);border-radius:14px;padding:5px}
+.plug button{min-height:44px;border-radius:10px;font-weight:600}
+.plug [aria-pressed=true]{background:var(--ink);color:var(--page)}
+.left{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:center;margin-top:12px}
+.left output{font-weight:700;text-align:right}
+.left input{grid-column:1/-1;width:100%;min-height:44px;margin:0;accent-color:var(--orange)}
+.left[aria-disabled=true]{opacity:.45}
+
+.panel{width:100%;max-width:340px;margin:auto;border-radius:20px;background:#eceef1;color:#1d1d1f;padding:12px;font:13px/1.45 -apple-system,'Apple SD Gothic Neo','IBM Plex Sans KR',sans-serif;box-shadow:0 18px 40px #0b16264d;display:grid;gap:10px}
+.stage{border-radius:14px;background:var(--sky);color:var(--ink);padding:12px 14px 14px;position:relative}
+.stage>.sun{left:11px;top:7px;width:60px}.stage>.moon{left:23px;top:17px;width:36px;padding:0}
+#big{width:124px;margin:auto}
+.stage .mac{width:200px;margin:-13px auto 0}.stage .mac i{height:5px;border-radius:4px 4px 0 0;margin:0 3px}.stage .mac b{height:9px;margin-top:1px;border-radius:1px 1px 9px 9px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;width:100%}
+.stage .row{margin-top:14px;min-height:44px}
+.row strong{display:block;font-size:16px;line-height:1.35}
+.panel .card{background:#fff;border-radius:14px;padding:10px 14px}
+.card strong{font-size:13px}.card small{font-size:12px;color:#5c636b}
+.card .sw{width:38px;height:22px}.card .sw:not(.on){background:#8b939c}.card .sw::after{width:16px;height:16px}.card .sw.on::after{transform:translateX(16px)}
+.panel .note{margin:0 6px;color:#565d66;font-size:12.5px}
+.pick{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;margin-top:6px}
+.pick button{width:44px;height:44px;border-radius:11px;display:grid;place-items:center}
+.pick button[aria-pressed=true]{background:#ffe3cf}
+.pick canvas{width:34px}
+
+/* 작업이 끝나면 끄기 */
+.steps{list-style:none;margin:36px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.steps li{border-radius:26px;padding:20px 22px 24px;background:var(--day);color:var(--dark)}
+.steps li:nth-child(2){background:#45698f;color:#fff}
+.steps li:nth-child(3){background:#0c1829;color:var(--light)}
+.steps canvas{width:min(70%,170px);margin:0 auto 10px}
+.skill{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px 48px;align-items:center;margin-top:44px;padding-top:36px;border-top:2px solid var(--rule)}
+.skill p{margin-top:8px;color:var(--sub)}
+.cmd{display:flex;align-items:center;gap:10px;background:#0c1829;color:var(--light);border-radius:18px;padding:10px 10px 10px 20px}
+.cmd code{flex:1;font:15px/1.5 ui-monospace,Menlo,monospace;overflow-wrap:anywhere;word-break:normal}
+.cmd button{min-height:44px;padding:0 16px;border-radius:12px;background:var(--light);color:#0c1829;font-weight:600;white-space:nowrap}
+
+/* 가방 */
+.bag{background:var(--sunny);color:var(--dark);padding-block:clamp(28px,4vw,48px)}
+.bag .in{display:grid;grid-template-columns:minmax(120px,220px) minmax(0,1fr);gap:clamp(16px,4vw,56px);align-items:center}
+.bag canvas{width:100%}
+.bag p{margin-top:10px;max-width:36em}
+
+/* 설치 */
+.how{list-style:none;counter-reset:n;margin:36px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px}
+.how li{counter-increment:n;display:flex;flex-direction:column}
+.how h3::before{content:counter(n) ". "}
+.how p{margin-top:8px;color:var(--sub)}
+.shot{height:150px;border-radius:22px;background:var(--soft);display:grid;place-content:center;justify-items:center;margin-bottom:18px;font-size:15px}
+.shot canvas{width:112px}
+.shot .fake{background:var(--page);border-radius:12px;padding:12px 14px;display:flex;gap:16px;align-items:center;font-weight:600}
+.shot .fake span{background:var(--rule);border-radius:8px;padding:5px 12px;white-space:nowrap}
+.shot .file{display:flex;align-items:center;gap:14px;font-weight:600}
+.shot .file canvas{width:76px;background:var(--day);color:var(--dark);border-radius:20px}
+.early{margin-top:36px;border-radius:22px;background:var(--soft);padding:20px 24px}
+.how+.do{justify-content:flex-start}
+
+/* 질문 */
+details{border-top:2px solid var(--rule)}
+details:last-of-type{border-bottom:2px solid var(--rule)}
+summary{cursor:pointer;font-weight:700;font-size:19px;padding:18px 40px 18px 0;list-style:none;position:relative}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";position:absolute;right:6px;top:50%;translate:0 -50%;font-size:28px;font-weight:400}
+details[open] summary::after{content:"–"}
+details>div{padding:0 0 22px;max-width:44em}
+details code{font:.88em ui-monospace,Menlo,monospace;background:var(--page);padding:2px 6px;border-radius:6px;overflow-wrap:anywhere;word-break:normal}
+details ul{margin:10px 0;padding-left:1.2em}
+.faq{margin-top:32px}
+
+/* 끝 */
+.end{background:var(--sky);text-align:center;padding-bottom:0}
+.line{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;margin-top:36px}
+.line canvas{width:9.09%;margin-bottom:-.8%}
+.end .mac,.end .line{max-width:1120px;margin-inline:auto}
+footer{background:var(--sky);padding-block:32px 40px}
+footer .in{display:flex;flex-wrap:wrap;gap:4px 24px;align-items:center;font-size:15px}
+footer a,footer button{min-height:44px;display:inline-flex;align-items:center;text-decoration:underline}
+footer .gap{margin-left:auto}
+
+@media(max-width:900px){
+  nav .wide{display:none}
+  .zoo{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .two{grid-template-columns:minmax(0,1fr)}
+  .how,.steps{grid-template-columns:minmax(0,1fr)}
+  .steps li{display:grid;grid-template-columns:110px minmax(0,1fr);column-gap:18px;align-items:center;padding:14px 20px}
+  .steps canvas{width:100%;grid-row:1/3;margin:0}
+  .steps h3{align-self:end}.steps p{align-self:start}
+  .skill{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:600px){
+  body{font-size:16px}
+  nav .in{gap:14px}
+  .zoo{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .cage{padding:8px 10px 14px;border-radius:20px}
+  .sun,.moon{top:4px;left:-14px}.moon{left:10px;top:14px}
+  header{padding-top:72px}
+  .crew button:nth-child(1),.crew button:nth-child(5){display:none}
+  .crew button:nth-child(2),.crew button:nth-child(4){width:29%}
+  .crew button:nth-child(3){width:46%}
+  .do .get,.do .power{width:100%;justify-content:center}
+  .do .power{justify-content:space-between}
+  .bag .in{grid-template-columns:minmax(0,1fr)}.bag canvas{width:150px}
+  .line canvas{width:16.6%;margin-bottom:-1.4%}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body data-on="true">
+
+<nav><div class="in">
+  <a class="name" href="#top">BatteryZoo</a>
+  <a class="wide" href="#zoo"><span lang="ko">동물들</span><span lang="en">Animals</span></a>
+  <a class="wide" href="#off"><span lang="ko">언제 꺼지나</span><span lang="en">When it turns off</span></a>
+  <a class="wide" href="#install"><span lang="ko">설치</span><span lang="en">Install</span></a>
+  <a class="wide" href="#faq"><span lang="ko">질문</span><span lang="en">Questions</span></a>
+  <canvas id="mini" class="gap" aria-hidden="true"></canvas>
+  <a href="https://github.com/zaehorang/BatteryZoo">GitHub</a>
+  <button id="lang"><span lang="ko">English</span><span lang="en">한국어</span></button>
+</div></nav>
+
+<header id="top">
+  <svg class="clouds" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="#c9e8fb"><path d="M930 150h190a34 34 0 0 0 0-68 40 40 0 0 0-28 8 58 58 0 0 0-108-6 34 34 0 0 0-54 66Z"/><path d="M60 400h150a28 28 0 0 0 0-56 30 30 0 0 0-20 6 48 48 0 0 0-90-4 27 27 0 0 0-40 54Z"/><path d="M1010 440h120a24 24 0 0 0 0-48 40 40 0 0 0-76-6 25 25 0 0 0-44 54Z"/></g></svg>
+  <svg class="stars" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="#ffe9a8"><circle cx="330" cy="70" r="3"/><circle cx="900" cy="120" r="4"/><circle cx="1050" cy="60" r="3"/><circle cx="1120" cy="250" r="4"/><circle cx="960" cy="330" r="2.5"/><circle cx="90" cy="330" r="3"/><circle cx="210" cy="420" r="2.5"/><circle cx="1060" cy="450" r="3"/></g></svg>
+  <canvas class="sun" aria-hidden="true"></canvas>
+  <svg class="moon" viewBox="0 0 36 36" aria-hidden="true"><path fill="#ffe9a8" d="M24.300 1.150A18 18 0 1 0 35.700 20.900 15.120 15.120 0 0 1 24.300 1.150Z"/></svg>
+  <div class="in">
+    <h1><span lang="ko">덮어도 안 자쥬~<br>배터리쥬!</span><span lang="en">Lid down.<br>Eyes open.</span></h1>
+    <p class="lead"><span lang="ko">맥을 덮어도 잠들지 않게 해 주는 메뉴 막대 앱</span><span lang="en">A menu bar app that keeps your Mac awake with the lid closed</span></p>
+    <div class="do">
+      <a class="get" href="https://github.com/zaehorang/BatteryZoo/releases/latest/download/BatteryZoo.zip"><span lang="ko">맥용 무료 내려받기</span><span lang="en">Download free for Mac</span></a>
+      <button class="power" id="power" role="switch" aria-checked="true"><span><span lang="ko">잠자기 방지</span><span lang="en">Keep awake</span></span><span class="sw"></span></button>
+    </div>
+    <p class="fine"><span lang="ko">macOS 14 이상. 스위치를 눌러 동물들을 재워 보세요.</span><span lang="en">macOS 14 or later. Flip the switch to put the animals to bed.</span></p>
+    <div class="crew" id="crew"></div>
+    <div class="mac" aria-hidden="true"><i></i><b></b></div>
+  </div>
+</header>
+
+<main>
+<section id="zoo"><div class="in">
+  <h2><span lang="ko">자는 동물을 깨워 보세요</span><span lang="en">Go on, wake one up</span></h2>
+  <p class="lead"><span lang="ko">11마리가 저마다 다르게 깨어납니다. 마음에 드는 한 마리를 골라 메뉴 막대에 데려가세요.</span><span lang="en">All 11 wake up in their own way. Pick a favorite and take it to your menu bar.</span></p>
+  <div class="zoo" id="cages"></div>
+</div></section>
+
+<section id="off" class="soft"><div class="in two">
+  <div>
+    <h2><span lang="ko">배터리가 줄면<br>꾸벅꾸벅 좁니다</span><span lang="en">Low on power,<br>it nods off</span></h2>
+    <ul class="facts">
+      <li><strong><span lang="ko">충전 중에는 끌 때까지 켜져 있습니다</span><span lang="en">Plugged in, it stays on until you turn it off</span></strong></li>
+      <li><strong><span lang="ko">충전기를 빼면 4시간 뒤에 꺼집니다</span><span lang="en">Unplugged, it turns off after 4 hours</span></strong><span><span lang="ko">그 전에 배터리가 20% 이하가 되면 바로 꺼집니다.</span><span lang="en">Sooner if the battery drops to 20%.</span></span></li>
+    </ul>
+    <div class="try">
+      <div class="plug" id="plug"><button data-p="true"><span lang="ko">충전 중</span><span lang="en">Plugged in</span></button><button data-p="false"><span lang="ko">배터리</span><span lang="en">On battery</span></button></div>
+      <div class="left" id="leftBox"><label for="left"><span lang="ko">남은 시간</span><span lang="en">Time left</span></label><output id="leftOut" for="left"></output><input id="left" type="range" min="0" max="240" step="5" value="45"></div>
+    </div>
+  </div>
+  <div class="panel" id="panel">
+    <div class="stage">
+      <canvas class="sun" aria-hidden="true"></canvas>
+      <svg class="moon" viewBox="0 0 36 36" aria-hidden="true"><path fill="#ffe9a8" d="M24.300 1.150A18 18 0 1 0 35.700 20.900 15.120 15.120 0 0 1 24.300 1.150Z"/></svg>
+      <canvas id="big" aria-hidden="true"></canvas>
+      <div class="mac" aria-hidden="true"><i></i><b></b></div>
+      <button class="row" id="power2" role="switch" aria-checked="true"><span><strong><span lang="ko">잠자기 방지</span><span lang="en">Keep awake</span></strong><span id="sub"></span></span><span class="sw"></span></button>
+    </div>
+    <p class="note" id="note"></p>
+    <div class="card"><div class="row"><span><strong><span lang="ko">작업이 끝나면 끄기</span><span lang="en">Turn off when work is done</span></strong><small><span lang="ko">Claude와 Codex가 모두 쉴 때</span><span lang="en">After Claude and Codex both go idle</span></small></span><span class="sw on"></span></div></div>
+    <div class="card"><div class="row"><strong><span lang="ko">동물</span><span lang="en">Animal</span></strong><small id="whoName"></small></div><div class="pick" id="pick"></div></div>
+  </div>
+</div></section>
+
+<section id="done"><div class="in">
+  <h2><span lang="ko">일이 끝나면 맥도 재웁니다</span><span lang="en">When the work is done, so is your Mac</span></h2>
+  <p class="lead"><span lang="ko">코딩 에이전트에게 일을 맡기고 맥을 덮어 두세요. <b>작업이 끝나면 끄기</b>를 켜 두면 알아서 꺼집니다.</span><span lang="en">Leave your coding agents running and close the lid. With <b>Turn off when work is done</b> on, it switches itself off.</span></p>
+  <ol class="steps">
+    <li><canvas data-id="owl" data-energy="1" aria-hidden="true"></canvas><h3><span lang="ko">일하는 중</span><span lang="en">Working</span></h3><p><span lang="ko">Claude Code나 Codex가 일하면 깨어 있습니다.</span><span lang="en">Awake while Claude Code or Codex is busy.</span></p></li>
+    <li><canvas data-id="owl" data-energy="0.15" aria-hidden="true"></canvas><h3><span lang="ko">둘 다 3분 쉬면</span><span lang="en">Both idle for 3 minutes</span></h3><p><span lang="ko">답이나 허락을 기다리는 동안은 끝난 것으로 보지 않습니다.</span><span lang="en">Waiting for your answer or permission does not count as done.</span></p></li>
+    <li><canvas data-id="owl" data-energy="0" aria-hidden="true"></canvas><h3><span lang="ko">잘 자요</span><span lang="en">Good night</span></h3><p><span lang="ko">잠자기 방지가 꺼지고, 덮어 둔 맥은 잠듭니다.</span><span lang="en">It turns off, and a Mac with its lid closed goes to sleep.</span></p></li>
+  </ol>
+  <div class="skill">
+    <div><h3><span lang="ko">말로 켜고 끄기</span><span lang="en">Or just ask your agent</span></h3><p><span lang="ko">스킬을 설치하면 Claude Code나 Codex에게 "잠자기 방지 켜 줘"라고 말해 켤 수 있습니다. 앱 없이도 됩니다.</span><span lang="en">Install the skill and tell Claude Code or Codex to “keep my Mac awake”. It works without the app, too.</span></p></div>
+    <div class="cmd"><code id="cmd">npx skills add zaehorang/BatteryZoo</code><button id="copy" aria-live="polite"><span lang="ko">복사</span><span lang="en">Copy</span></button></div>
+  </div>
+</div></section>
+
+<section class="bag"><div class="in">
+  <canvas id="hot" aria-hidden="true"></canvas>
+  <div><h2><span lang="ko">켠 채로 가방에 넣지 마세요</span><span lang="en">Never bag it while it’s on</span></h2><p><span lang="ko">덮어도 맥이 계속 돌아 뜨거워질 수 있습니다. 온도를 보고 꺼지는 기능은 없습니다.</span><span lang="en">Your Mac keeps running with the lid closed and can get hot. Nothing turns it off based on temperature.</span></p></div>
+</div></section>
+
+<section id="install"><div class="in">
+  <h2><span lang="ko">데려가는 법</span><span lang="en">Bring one home</span></h2>
+  <ol class="how">
+    <li><div class="shot" aria-hidden="true"><div class="file"><canvas data-id="tiger" data-energy="1"></canvas>BatteryZoo.app</div></div><h3><span lang="ko">내려받아 열기</span><span lang="en">Download and open</span></h3><p><span lang="ko">zip을 풀고 BatteryZoo.app을 응용 프로그램 폴더로 옮겨 엽니다.</span><span lang="en">Unzip it, move BatteryZoo.app to your Applications folder, and open it.</span></p></li>
+    <li><div class="shot" aria-hidden="true"><div class="fake">BatteryZoo <span><b lang="ko">그래도 열기</b><b lang="en">Open Anyway</b></span></div></div><h3><span lang="ko">"그래도 열기" 누르기</span><span lang="en">Click Open Anyway</span></h3><p><span lang="ko">Apple의 확인(공증)을 받지 않은 앱이라 처음에는 macOS가 막습니다. 경고를 닫고 <b>시스템 설정 &gt; 개인정보 보호 및 보안</b>에서 누르세요. <a href="https://support.apple.com/ko-kr/guide/mac-help/mh40616/mac">Apple 안내</a></span><span lang="en">The app is not notarized by Apple, so macOS blocks it the first time. Close the warning and go to <b>System Settings &gt; Privacy &amp; Security</b>. <a href="https://support.apple.com/guide/mac-help/mh40616/mac">Apple’s guide</a></span></p></li>
+    <li><div class="shot" aria-hidden="true"><canvas data-id="rabbit" data-energy="1"></canvas></div><h3><span lang="ko">동물 깨우기</span><span lang="en">Wake your animal</span></h3><p><span lang="ko">메뉴 막대의 동물을 누르고 <b>잠자기 방지</b>를 켭니다. 처음 한 번만 관리자 암호를 묻습니다.</span><span lang="en">Click the animal in the menu bar and switch on <b>Keep awake</b>. It asks for an administrator password the first time only.</span></p></li>
+  </ol>
+  <p class="early"><span lang="ko"><b>초기 버전입니다.</b> 새 맥에서 처음 설정하는 과정과 Intel 맥은 아직 시험하지 못했습니다. 문제가 있으면 <a href="https://github.com/zaehorang/BatteryZoo/issues">Issues</a>에 알려 주세요.</span><span lang="en"><b>This is an early version.</b> First-time setup on a new Mac and Intel Macs have not been tested yet. If something goes wrong, please open an <a href="https://github.com/zaehorang/BatteryZoo/issues">issue</a>.</span></p>
+</div></section>
+
+<section id="faq" class="soft"><div class="in">
+  <h2><span lang="ko">궁금한 점</span><span lang="en">Questions</span></h2>
+  <div class="faq">
+    <details open><summary><span lang="ko">배터리를 관리해 주는 앱인가요?</span><span lang="en">Is this a battery manager?</span></summary><div><span lang="ko">아니요. 맥을 덮어도 잠들지 않게 하는 앱입니다. 배터리 수명이나 충전량은 관리하지 않고, 배터리가 20% 이하가 되면 스스로 꺼질 뿐입니다.</span><span lang="en">No. It keeps your Mac awake with the lid closed. It does not manage battery health or charging. It only turns itself off when the battery reaches 20%.</span></div></details>
+    <details><summary><span lang="ko">무료인가요?</span><span lang="en">Is it free?</span></summary><div><span lang="ko">네. MIT 라이선스로 코드도 공개합니다. 내려받은 파일을 믿기 어렵다면 코드를 보고 Xcode로 직접 만들어 쓸 수 있습니다.</span><span lang="en">Yes, and the code is open under the MIT license. If you would rather not trust the download, read the code and build it yourself with Xcode.</span></div></details>
+    <details><summary><span lang="ko">왜 관리자 암호를 묻나요?</span><span lang="en">Why does it ask for an administrator password?</span></summary><div><span lang="ko">macOS의 잠자기 설정(<code>pmset disablesleep</code>)을 바꾸려면 필요합니다. 처음 한 번 허용하면 그 설정을 켜고 끄는 두 명령만 암호 없이 실행합니다. 앱은 암호를 보거나 저장하지 않고, 네트워크도 쓰지 않습니다.</span><span lang="en">Changing the macOS sleep setting (<code>pmset disablesleep</code>) requires it. After you allow it once, only the two commands that switch that setting run without a password. The app never sees or stores your password, and it does not use the network.</span></div></details>
+    <details><summary><span lang="ko">동물이 움직이면 신경 쓰이지 않나요?</span><span lang="en">Will the animal distract me?</span></summary><div><span lang="ko">메뉴 막대에서는 평소 1분에 한 번쯤만 움직입니다. 설정의 <b>움직이기</b>로 끌 수 있고, macOS의 동작 줄이기를 켜 두면 움직이지 않습니다.</span><span lang="en">In the menu bar it normally moves only about once a minute. You can turn this off with <b>Animate</b> in Settings, and it stays still when Reduce Motion is on in macOS.</span></div></details>
+    <details><summary><span lang="ko">어떻게 지우나요?</span><span lang="en">How do I uninstall it?</span></summary><div><span lang="ko">동물을 누르고 <b>설정</b>에서 <b>앱 제거하기 전 설정 지우기…</b>를 누른 뒤 앱을 휴지통에 버리세요. 앱만 지우면 맥에 바꾼 설정이 남습니다.</span><span lang="en">Click the animal, open <b>Settings</b>, choose <b>Remove settings before uninstalling…</b>, then move the app to the Trash. Deleting just the app leaves its settings on your Mac.</span></div></details>
+  </div>
+</div></section>
+</main>
+
+<section class="end">
+  <h2><span lang="ko">맥은 덮고, 눈은 번쩍</span><span lang="en">Close the lid. They’ve got this.</span></h2>
+  <div class="do"><a class="get" href="https://github.com/zaehorang/BatteryZoo/releases/latest/download/BatteryZoo.zip"><span lang="ko">맥용 무료 내려받기</span><span lang="en">Download free for Mac</span></a></div>
+  <div class="line" id="line" aria-hidden="true"></div>
+  <div class="mac" aria-hidden="true"><i></i><b></b></div>
+</section>
+<footer><div class="in">
+  <b>BatteryZoo</b><a href="https://github.com/zaehorang/BatteryZoo">GitHub</a><a href="https://github.com/zaehorang/BatteryZoo/issues"><span lang="ko">문제 알리기</span><span lang="en">Report a problem</span></a><a href="https://github.com/zaehorang/BatteryZoo/blob/main/LICENSE">MIT</a>
+  <button class="gap" id="still"></button>
+</div></footer>
+
+<script src="animals.js"></script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const L = (ko, en) => `<span lang="ko">${ko}</span><span lang="en">${en}</span>`;
+  // [한국어 이름, 영어 이름, 깨어나는 동작]
+  const ANIMALS = {
+    tiger: ['호랑이', 'Tiger', '눈을 번쩍 뜨고 포효해요', 'Eyes open, then one big roar'],
+    dragon: ['용', 'Dragon', '일어나자마자 불부터 뿜어요', 'Breathes fire before breakfast'],
+    rabbit: ['토끼', 'Rabbit', '처진 귀를 한쪽씩 쫑긋 세워요', 'Perks up one ear at a time'],
+    dog: ['강아지', 'Dog', '고개를 털면 귀가 펄럭여요', 'Shakes until its ears flap'],
+    turtle: ['거북이', 'Turtle', '등딱지에서 머리를 쏙 내밀어요', 'Pops its head out of its shell'],
+    cat: ['고양이', 'Cat', '몸을 쭉 늘려 기지개를 켜요', 'Starts with a good long stretch'],
+    fox: ['여우', 'Fox', '실눈을 뜨고 양옆을 살펴요', 'Squints left, then right'],
+    panda: ['판다', 'Panda', '제자리에서 한 바퀴 굴러요', 'Rolls all the way around'],
+    frog: ['개구리', 'Frog', '폴짝폴짝 두 번 뛰어요', 'Hops, then hops again'],
+    owl: ['부엉이', 'Owl', '고개를 양쪽으로 휙휙 돌려요', 'Swivels its head both ways'],
+    pig: ['돼지', 'Pig', '콧김으로 불을 뿜어요', 'Snorts little flames'],
+  };
+  const IDS = Object.keys(ANIMALS), CREW = ['rabbit', 'frog', 'dog', 'cat', 'panda'];
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let on = true, who = 'dog', plugged = false, left = 45, still = reduced.matches;
+
+  // 캔버스 하나가 동물 하나다. 화면에 보일 때만 그리고, 다 잠들면 다시 그리지 않는다.
+  const actors = new Map(), clock = () => performance.now() / 1000;
+  const seen = new IntersectionObserver(list => list.forEach(e => {
+    const a = actors.get(e.target) || suns.get(e.target);
+    a.visible = e.isIntersecting; a.dirty = true;
+  }), { rootMargin: '80px' });
+  function actor(canvas, id, awake, options = {}) {
+    const a = { canvas, id, on: awake, start: -99, offset: actors.size * 1.7 % 8, energy: 1, dirty: true, ...options };
+    actors.set(canvas, a);
+    seen.observe(canvas);
+    return a;
+  }
+  function wake(a, value, delay = 0) {
+    if (a.on === value) return;
+    a.on = value; a.start = clock() + delay; a.dirty = true;
+  }
+  const replay = a => { a.start = clock() - .75; a.dirty = true; };
+  function draw(a, now) {
+    const t = now - a.start, { turningOn, turningOff } = Zoo.DURATION;
+    let p;
+    if (a.hot) p = Zoo.pose(a.id, 'turningOn', still ? 1.7 : 1 + now % 1.9);
+    else if (still) p = a.on ? Zoo.pose(a.id, 'awake', 0, a.energy) : Zoo.pose(a.id, 'turningOff', 9);
+    else if (a.on) p = t < turningOn && a.energy > .7 ? Zoo.pose(a.id, 'turningOn', t) : Zoo.pose(a.id, 'awake', now + a.offset, a.energy);
+    else p = Zoo.pose(a.id, 'turningOff', t);
+    const size = Math.round(a.canvas.clientWidth * Math.min(2, devicePixelRatio || 1));
+    if (!size) return;
+    if (a.canvas.width !== size) a.canvas.width = a.canvas.height = size;
+    Zoo.paint(a.canvas, a.id, p, getComputedStyle(a.canvas).color);
+    a.dirty = still ? false : a.on || a.hot || t < turningOff + .7;
+  }
+  const suns = new Map([...document.querySelectorAll('.sun')].map(c => [c, { visible: false, dirty: true }]));
+  suns.forEach((_, c) => seen.observe(c));
+  let last = 0;
+  function tick(ms) {
+    requestAnimationFrame(tick);
+    if (ms - last < 32) return;
+    last = ms;
+    const now = ms / 1000;
+    actors.forEach(a => { if (a.visible && a.dirty) draw(a, now); });
+    if (on) suns.forEach((s, c) => {
+      if (!s.visible || !s.dirty) return;
+      const size = Math.round(c.clientWidth * Math.min(2, devicePixelRatio || 1));
+      if (!size) return;
+      if (c.width !== size) c.width = c.height = size;
+      Zoo.sun(c, still ? 0 : now);
+      s.dirty = !still;
+    });
+  }
+
+  // 첫 화면
+  $('crew').innerHTML = CREW.map(() => '<button><canvas aria-hidden="true"></canvas></button>').join('');
+  const crew = [...$('crew').children].map((b, i) => actor(b.firstChild, CREW[i], true, { button: b, start: clock() + .15 + Math.abs(i - 2) * .22 }));
+  crew.forEach(a => a.button.onclick = () => a.on ? replay(a) : setOn(true));
+
+  // 동물원
+  $('cages').innerHTML = IDS.map(id => `<button class="cage" data-id="${id}" aria-pressed="false"><canvas aria-hidden="true"></canvas><strong>${L(ANIMALS[id][0], ANIMALS[id][1])}</strong><small>${L(ANIMALS[id][2], ANIMALS[id][3])}</small></button>`).join('')
+    + `<button class="cage all" id="all"><strong></strong></button>`;
+  const cages = [...document.querySelectorAll('.cage[data-id]')].map(b => {
+    const a = actor(b.firstChild, b.dataset.id, false, { button: b, start: -99 });
+    b.onclick = () => { cage(a, !a.on); };
+    return a;
+  });
+  function cage(a, value, delay = 0) {
+    wake(a, value, delay);
+    a.button.classList.toggle('up', a.on);
+    a.button.setAttribute('aria-pressed', a.on);
+    const every = cages.every(c => c.on);
+    $('all').firstChild.innerHTML = every ? L('모두 재우기', 'Tuck them all in') : L('모두 깨우기', 'Wake them all');
+  }
+  $('all').onclick = () => { const value = !cages.every(c => c.on); cages.forEach((a, i) => cage(a, value, i * .09)); };
+  cage(cages[3], true);
+
+  // 앱 화면. 첫 화면의 스위치와 같은 상태를 쓴다.
+  const mini = actor($('mini'), who, true), big = actor($('big'), who, true);
+  $('pick').innerHTML = IDS.map(id => `<button data-id="${id}"><canvas aria-hidden="true"></canvas></button>`).join('');
+  const picks = [...$('pick').children].map(b => { const a = actor(b.firstChild, b.dataset.id, false, { button: b }); b.onclick = () => { who = a.id; show(); }; return a; });
+  const time = m => { const h = Math.floor(m / 60), r = m % 60; return [[h && `${h}시간`, (r || !h) && `${r}분`], [h && `${h} hr`, (r || !h) && `${r} min`]].map(x => x.filter(Boolean).join(' ')); };
+
+  function show() {
+    const energy = plugged ? 1 : Math.min(1, left / 240 * 1.5), [ko, en] = time(left);
+    document.body.dataset.on = on;
+    for (const id of ['power', 'power2']) $(id).setAttribute('aria-checked', on);
+    // 고른 동물이 가운데 앉는다. 이미 옆에 있으면 자리를 바꾼다.
+    const other = crew.find(a => a.id === who), middle = crew[2];
+    if (other !== middle) { if (other) { other.id = middle.id; other.dirty = true; } middle.id = who; if (on) replay(middle); }
+    if (big.id !== who) { big.id = mini.id = who; if (on) { replay(big); replay(mini); } }
+    big.energy = mini.energy = energy;
+    crew.forEach((a, i) => wake(a, on, Math.abs(i - 2) * .16));
+    line.forEach((a, i) => wake(a, on, i * .06));
+    wake(big, on); wake(mini, on);
+    picks.forEach(a => { a.on = on && a.id === who; a.start = -99; a.energy = energy; a.button.setAttribute('aria-pressed', a.id === who); });
+    actors.forEach(a => a.dirty = true);
+    suns.forEach(s => s.dirty = true);
+    $('whoName').innerHTML = L(ANIMALS[who][0], ANIMALS[who][1]);
+    $('sub').innerHTML = on ? L('켜짐', 'On') : L('꺼짐', 'Off');
+    $('note').innerHTML = !on ? L('맥을 덮으면 바로 잠듭니다', 'Your Mac sleeps when you close it')
+      : plugged ? L('충전 중에는 끌 때까지 켜져 있습니다', 'Plugged in, so it stays on until you turn it off')
+      : L(`${ko} 뒤 또는 배터리 20%에서 꺼집니다`, `Turns off in ${en} or at 20% battery`);
+    for (const b of $('plug').children) b.setAttribute('aria-pressed', (b.dataset.p === 'true') === plugged);
+    $('leftBox').setAttribute('aria-disabled', plugged);
+    $('left').value = left; $('leftOut').innerHTML = plugged ? L('제한 없음', 'No limit') : L(ko, en);
+    label();
+  }
+  function setOn(value) { on = value; if (on && !left) left = 240; show(); }
+  $('power').onclick = $('power2').onclick = () => setOn(!on);
+  $('plug').onclick = e => { const b = e.target.closest('button'); if (b) { plugged = b.dataset.p === 'true'; setOn(true); } };
+  $('left').oninput = e => { left = +e.target.value; plugged = false; on = left > 0; show(); };
+
+  // 나머지 그림
+  document.querySelectorAll('canvas[data-id]').forEach(c => { const energy = +c.dataset.energy; actor(c, c.dataset.id, energy > 0, { energy: energy || 1 }); });
+  actor($('hot'), 'dragon', true, { hot: true });
+  $('line').innerHTML = IDS.map(() => '<canvas></canvas>').join('');
+  const line = [...$('line').children].map((c, i) => actor(c, IDS[i], true));
+
+  // 언어, 복사, 움직임
+  function label() {
+    const ko = document.documentElement.lang === 'ko', name = id => ANIMALS[id][ko ? 0 : 1];
+    crew.forEach(a => a.button.setAttribute('aria-label', name(a.id)));
+    picks.forEach(a => a.button.setAttribute('aria-label', name(a.id)));
+    $('still').innerHTML = still ? L('움직이기', 'Play animations') : L('움직임 멈추기', 'Pause animations');
+  }
+  function speak(lang) { document.documentElement.lang = lang; label(); }
+  $('lang').onclick = () => {
+    const lang = document.documentElement.lang === 'ko' ? 'en' : 'ko';
+    speak(lang);
+    try { localStorage.setItem('lang', lang); } catch {}
+  };
+  addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h === 'ko' || h === 'en') speak(h); });
+  $('copy').onclick = async () => {
+    try { await navigator.clipboard.writeText($('cmd').textContent); $('copy').innerHTML = L('복사했습니다', 'Copied'); }
+    catch { getSelection().selectAllChildren($('cmd')); $('copy').innerHTML = L('선택했습니다', 'Selected'); }
+    setTimeout(() => $('copy').innerHTML = L('복사', 'Copy'), 2000);
+  };
+  $('still').onclick = () => { still = !still; show(); };
+  addEventListener('resize', () => { actors.forEach(a => a.dirty = true); suns.forEach(s => s.dirty = true); });
+  show();
+  requestAnimationFrame(tick);
+}
+</script>
+</body>
+</html>
