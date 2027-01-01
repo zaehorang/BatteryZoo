@@ -5,7 +5,7 @@
 #         build.sh images    아이콘과 README 그림을 다시 그린다
 set -euo pipefail
 NAME=BatteryZoo    # 앱 이름. 바꾸면 README와 Text.swift도 고친다.
-VERSION=0.1.0
+VERSION=0.1.1
 NOTARY_PROFILE=keep-awake    # xcrun notarytool store-credentials로 저장한 이름
 cd "$(dirname "$0")"
 OUT="$(cd .. && pwd)/build"
