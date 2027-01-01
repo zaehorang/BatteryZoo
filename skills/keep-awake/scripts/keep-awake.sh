@@ -20,11 +20,12 @@ SELF="$(cd "$(dirname "$0")" && pwd -P)/$(basename "$0")"
 RUNNER="$STATE/keep-awake.sh"    # 자동 꺼짐이 실행하는 사본. 앱이나 스킬을 옮기거나 지워도 자동 꺼짐은 남는다.
 
 # 안내는 맥의 첫 번째 언어가 한국어면 한국어로, 아니면 영어로 한다. KEEP_AWAKE_LANG=ko나 en으로 정할 수 있다.
-KO=
+# 앱은 ja와 zh도 준다. 그때는 앱의 알림창에 그대로 보이는 글만 그 언어로 하고, 나머지는 영어로 한다.
+L=en
 if [ "${1:-}" != tick ]; then
-  case "${KEEP_AWAKE_LANG:-$(/usr/bin/defaults read -g AppleLanguages 2>/dev/null | sed -n '2s/[^a-z]*\([a-z]*\).*/\1/p')}" in ko) KO=1 ;; esac
+  case "${KEEP_AWAKE_LANG:-$(/usr/bin/defaults read -g AppleLanguages 2>/dev/null | sed -n '2s/[^a-z]*\([a-z]*\).*/\1/p')}" in ko) L=ko ;; ja|zh) L=${KEEP_AWAKE_LANG:-en} ;; esac
 fi
-say() { if [ "$KO" ]; then echo "$1"; else echo "$2"; fi; }
+say() { case $L in ko) echo "$1" ;; ja) echo "${3:-$2}" ;; zh) echo "${4:-$2}" ;; *) echo "$2" ;; esac; }    # 한국어 영어 [일본어 중국어]
 die() { echo "$*" >&2; exit 1; }
 flag() { /usr/bin/pmset -g | awk '$1=="SleepDisabled"{v=$2} END{print v+0}'; }
 set_flag() { /usr/bin/sudo -n /usr/bin/pmset -a disablesleep "$1" >/dev/null 2>&1 && [ "$(flag)" = "$1" ]; }
@@ -220,7 +221,7 @@ status() {
 
 until_done() {
   case "${1:-}" in
-    "") [ -f "$ACTIVE" ] || die "$(say "먼저 on으로 켜세요." "Turn it on first with on.")"; load_agent || die "$(say "자동 꺼짐을 준비하지 못했습니다." "Could not set up automatic turn-off.")"
+    "") [ -f "$ACTIVE" ] || die "$(say "먼저 on으로 켜세요." "Turn it on first with on.")"; load_agent || die "$(say "자동 꺼짐을 준비하지 못했습니다." "Could not set up automatic turn-off." "自動オフを準備できませんでした。" "无法设置自动关闭。")"
         : > "$UNTIL_DONE"; track_work ;;
     off) rm -f "$UNTIL_DONE" ;;
     *) die "$(say "until-done 또는 until-done off로 적으세요." "Use until-done or until-done off.")" ;;
@@ -241,15 +242,15 @@ on() {
   [[ "$floor" =~ ^[1-9][0-9]$ ]] || die "$(say "배터리 하한은 10에서 99 사이로 적으세요." "The battery floor must be between 10 and 99.")"
   mkdir -p "$STATE"
   rm -f "$UNPLUGGED" "$UNTIL_DONE"
-  echo "$secs $floor $(date +%s)" > "$ACTIVE.tmp" && mv "$ACTIVE.tmp" "$ACTIVE" || die "$(say "상태 파일을 쓰지 못했습니다." "Could not write the state file.")"
+  echo "$secs $floor $(date +%s)" > "$ACTIVE.tmp" && mv "$ACTIVE.tmp" "$ACTIVE" || die "$(say "상태 파일을 쓰지 못했습니다." "Could not write the state file." "状態ファイルを書き込めませんでした。" "无法写入状态文件。")"
   track_power
-  if expired; then rm -f "$ACTIVE"; die "$(say "배터리가 이미 ${floor}% 이하라서 켜지 않았습니다." "Not turned on. The battery is already at or below ${floor}%.")"; fi
+  if expired; then rm -f "$ACTIVE"; die "$(say "배터리가 이미 ${floor}% 이하라서 켜지 않았습니다." "Not turned on. The battery is already at or below ${floor}%." "バッテリーがすでに${floor}%以下のため、オンにしませんでした。" "电量已经不高于 ${floor}%，因此没有开启。")"; fi
   # 자동 꺼짐이 준비된 뒤에만 켠다.
   was=$(flag)
-  load_agent || { rm -f "$ACTIVE" "$UNPLUGGED" "$UNTIL_DONE"; unload_agent; die "$(say "자동 꺼짐을 준비하지 못해 켜지 않았습니다." "Not turned on. Could not set up automatic turn-off.")"; }
+  load_agent || { rm -f "$ACTIVE" "$UNPLUGGED" "$UNTIL_DONE"; unload_agent; die "$(say "자동 꺼짐을 준비하지 못해 켜지 않았습니다." "Not turned on. Could not set up automatic turn-off." "自動オフを準備できないため、オンにしませんでした。" "无法设置自动关闭，因此没有开启。")"; }
   set_flag 1 || {
     rm -f "$ACTIVE" "$UNPLUGGED" "$UNTIL_DONE"; unload_agent
-    say "켜지 못했습니다. 처음이라면 setup을 먼저 실행하세요." "Could not turn on. If this is the first time, run setup first." >&2
+    say "켜지 못했습니다. 처음이라면 setup을 먼저 실행하세요." "Could not turn on. If this is the first time, run setup first." "オンにできませんでした。" "无法开启。" >&2
     exit 3    # 앱은 3을 받으면 setup을 권한다.
   }
   # 켜진 채로 다시 켜면 새로 켠 것으로 적지 않는다.
@@ -260,7 +261,7 @@ on() {
 
 off() {
   if [ "$(flag)" = 1 ]; then
-    set_flag 0 || die "$(say "끄지 못했습니다. 터미널에서 sudo pmset -a disablesleep 0 을 실행하세요." "Could not turn off. Run sudo pmset -a disablesleep 0 in Terminal.")"
+    set_flag 0 || die "$(say "끄지 못했습니다. 터미널에서 sudo pmset -a disablesleep 0 을 실행하세요." "Could not turn off. Run sudo pmset -a disablesleep 0 in Terminal." "オフにできませんでした。ターミナルで sudo pmset -a disablesleep 0 を実行してください。" "无法关闭。请在终端中运行 sudo pmset -a disablesleep 0。")"
     rm -f "$ACTIVE" "$UNPLUGGED" "$UNTIL_DONE"; unload_agent
     note_sleep
     record "$(date +%s) off manual"
@@ -278,9 +279,9 @@ setup() {
   # 이름에 점이나 한글이 있어도 되도록 사용자 번호로 적는다.
   line="#$(id -u) ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1"
   as_admin "umask 337; rm -f $tmp; echo '$line' > $tmp && /usr/sbin/visudo -cf $tmp && mv -f $tmp $RULE || { rm -f $tmp; exit 1; }" \
-    "$(say "맥북을 덮어도 깨어 있게 하는 설정을 앞으로 암호 없이 켜고 끄도록 허용합니다." "This allows turning the stay-awake-with-lid-closed setting on and off without a password from now on.")" || {
+    "$(say "맥북을 덮어도 깨어 있게 하는 설정을 앞으로 암호 없이 켜고 끄도록 허용합니다." "This allows turning the stay-awake-with-lid-closed setting on and off without a password from now on." "Macを閉じてもスリープさせない設定を、今後パスワードなしで切り替えられるようにします。" "允许以后免密码开关“合上 Mac 后仍保持唤醒”的设置。")" || {
     local code=$?
-    say "승인되지 않아 설정하지 않았습니다." "Not approved, so nothing was set up." >&2
+    say "승인되지 않아 설정하지 않았습니다." "Not approved, so nothing was set up." "承認されなかったため、設定していません。" "未获批准，因此没有进行设置。" >&2
     exit $code    # 앱은 4(취소)를 받으면 오류로 알리지 않는다.
   }
   say "설정했습니다. 이제 암호 없이 켜고 끌 수 있습니다." "Done. You can now turn it on and off without a password."
@@ -288,9 +289,9 @@ setup() {
 
 uninstall() {
   off >/dev/null
-  as_admin "rm -f $RULE" "$(say "암호 없이 켜고 끄는 권한을 지웁니다." "This removes the permission to turn it on and off without a password.")" || {
+  as_admin "rm -f $RULE" "$(say "암호 없이 켜고 끄는 권한을 지웁니다." "This removes the permission to turn it on and off without a password." "パスワードなしで切り替える許可を消去します。" "移除免密码开关的权限。")" || {
     local code=$?
-    say "잠자기 방지는 껐지만, 승인되지 않아 암호 없이 켜고 끄는 권한은 남아 있습니다." "Keep-awake is off, but the permission is still in place because it was not approved." >&2
+    say "잠자기 방지는 껐지만, 승인되지 않아 암호 없이 켜고 끄는 권한은 남아 있습니다." "Keep-awake is off, but the permission is still in place because it was not approved." "スリープ防止はオフにしましたが、承認されなかったため、パスワードなしで切り替える許可は残っています。" "“防止睡眠”已关闭，但未获批准，免密码开关的权限仍然保留。" >&2
     exit $code
   }
   rm -rf "$STATE"

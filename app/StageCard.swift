@@ -34,8 +34,8 @@ struct StageCard: View {
         Toggle(isOn: Binding(get: { model.state == .on || model.state == .unknown },
                              set: { [app] in $0 ? app.turnOn() : app.turnOff() })) {
             VStack(alignment: .leading, spacing: 0) {
-                SwiftUI.Text(Text.keepAwake).font(.system(size: korean ? 16 : 17, weight: .bold)).kerning(korean ? -0.32 : -0.17).frame(height: 22)
-                label(model.subtitle, size: 13, line: korean ? 19 : 17, weight: .medium)
+                SwiftUI.Text(Text.keepAwake).font(.system(size: wideLetters ? 16 : 17, weight: .bold)).kerning(wideLetters ? -0.32 : -0.17).frame(height: 22)
+                label(model.subtitle, size: 13, line: wideLetters ? 19 : 17, weight: .medium)
             }
         }
         .toggleStyle(Switch(onColor: hex(0xFF7A1A), offColor: hex(0x56688A), size: CGSize(width: 52, height: 30), dims: false))

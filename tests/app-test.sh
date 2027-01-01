@@ -27,10 +27,12 @@ echo "Now drawing from 'AC Power'"
 M
 /usr/libexec/PlistBuddy -c "Add CFBundleIdentifier string keep-awake.test" -c "Add CFBundleExecutable string Test" \
   -c "Add CFBundlePackageType string APPL" -c "Add CFBundleDevelopmentRegion string en" \
-  -c "Add CFBundleLocalizations array" -c "Add CFBundleLocalizations:0 string en" -c "Add CFBundleLocalizations:1 string ko" "$APP/Contents/Info.plist" >/dev/null
+  -c "Add CFBundleLocalizations array" -c "Add CFBundleLocalizations:0 string en" -c "Add CFBundleLocalizations:1 string ko" \
+  -c "Add CFBundleLocalizations:2 string ja" -c "Add CFBundleLocalizations:3 string zh-Hans" "$APP/Contents/Info.plist" >/dev/null
 cp tests/AppTest.swift "$T/main.swift"
-swiftc -O -swift-version 6 -default-isolation MainActor app/App.swift app/Panel.swift app/PanelView.swift app/StageCard.swift app/History.swift app/Text.swift app/Animal.swift app/Motion.swift "$T/main.swift" -o "$APP/Contents/MacOS/Test"
+swiftc -O -swift-version 6 -default-isolation MainActor app/App.swift app/Panel.swift app/PanelView.swift app/StageCard.swift app/History.swift app/HistoryList.swift app/Text.swift app/Animal.swift app/Motion.swift "$T/main.swift" -o "$APP/Contents/MacOS/Test"
 export CFFIXED_USER_HOME="$T/home"
-"$APP/Contents/MacOS/Test" -AppleLanguages "(ja)"    # 한국어가 아니면 영어
+"$APP/Contents/MacOS/Test" -AppleLanguages "(fr)"    # 지원하지 않는 언어면 영어
+for L in ja zh-Hans; do rm -f "$S"/*; "$APP/Contents/MacOS/Test" -AppleLanguages "($L)"; done
 rm -f "$S"/*
 "$APP/Contents/MacOS/Test" -AppleLanguages "(ko)"

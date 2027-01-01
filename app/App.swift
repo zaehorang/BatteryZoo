@@ -11,7 +11,7 @@ nonisolated func run(_ arguments: [String]) -> (code: Int32, output: String) {
     let pipe = Pipe()
     process.executableURL = URL(fileURLWithPath: "/bin/bash")
     process.arguments = [script] + arguments
-    process.environment = ProcessInfo.processInfo.environment.merging(["KEEP_AWAKE_LANG": korean ? "ko" : "en"]) { $1 }
+    process.environment = ProcessInfo.processInfo.environment.merging(["KEEP_AWAKE_LANG": String(language.rawValue.prefix(2))]) { $1 }
     process.standardOutput = pipe
     process.standardError = pipe
     do { try process.run() } catch { return (-1, error.localizedDescription) }

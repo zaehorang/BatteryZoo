@@ -31,7 +31,7 @@ It also comes with a skill, so you can turn it on and off by asking your coding 
 2. The app is not notarized by Apple, so macOS blocks it the first time. Close the warning, go to **System Settings > Privacy & Security**, and click **Open Anyway**. The button is there for about an hour after you try to open the app. ([Apple's guide](https://support.apple.com/guide/mac-help/mh40616/mac))
 3. Click the animal in the menu bar and switch on **Keep awake**. It asks for an administrator password the first time only.
 
-The app is in English and Korean. It follows your Mac's language and uses English for anything other than Korean.
+The app is in English, Korean, Japanese, and Simplified Chinese. It follows your Mac's language and uses English for any other language.
 
 If you would rather not trust the download, read the code and build it yourself with `app/build.sh`. You need Xcode.
 
@@ -79,7 +79,7 @@ app/build.sh          # build/BatteryZoo.app
 app/build.sh images   # redraw the icon and the image above
 ```
 
-Visible text lives in `app/Text.swift`, and animal names in `app/Animal.swift`, with Korean and English side by side.
+Visible text lives in `app/Text.swift`, and animal names in `app/Animal.swift`, with all four languages side by side.
 
 ### Release
 

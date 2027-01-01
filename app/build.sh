@@ -44,14 +44,14 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <key>CFBundleShortVersionString</key><string>$VERSION</string>
 <key>CFBundleVersion</key><string>$VERSION</string>
 <key>CFBundleDevelopmentRegion</key><string>en</string>
-<key>CFBundleLocalizations</key><array><string>en</string><string>ko</string></array>
+<key>CFBundleLocalizations</key><array><string>en</string><string>ko</string><string>ja</string><string>zh-Hans</string></array>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSUIElement</key><true/>
 </dict></plist>
 PLIST
 for ARCH in arm64 x86_64; do
   swiftc -O -swift-version 6 -default-isolation MainActor -target $ARCH-apple-macosx14.0 \
-    main.swift App.swift Panel.swift PanelView.swift StageCard.swift History.swift Text.swift Animal.swift Motion.swift -o "$OUT/$NAME-$ARCH"
+    main.swift App.swift Panel.swift PanelView.swift StageCard.swift History.swift HistoryList.swift Text.swift Animal.swift Motion.swift -o "$OUT/$NAME-$ARCH"
 done
 lipo -create "$OUT/$NAME"-{arm64,x86_64} -output "$APP/Contents/MacOS/$NAME"
 rm "$OUT/$NAME"-{arm64,x86_64}

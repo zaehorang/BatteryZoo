@@ -80,7 +80,7 @@ struct PanelView: View {
     private func main(_ colors: Colors) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             StageCard(app: app, model: model, dark: scheme == .dark)
-            label(model.ruleText, size: 12, line: korean ? 18 : 16).foregroundStyle(colors.note).padding(.horizontal, 6)
+            label(model.ruleText, size: 12, line: wideLetters ? 18 : 16).foregroundStyle(colors.note).padding(.horizontal, 6)
             toggle(Text.untilDone, detail: Text.untilDoneDetail, bold: true, colors, isOn: model.untilDone, set: app.setUntilDone)
                 .disabled(model.busy || model.state == nil || model.state == .unknown)
                 .padding(EdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14))
@@ -100,7 +100,7 @@ struct PanelView: View {
         Button(action: run) {
             HStack(spacing: 8) {
                 Image(systemName: symbol).font(.system(size: 14, weight: .medium)).frame(width: 16)
-                label(title, size: 13, line: korean ? 19 : 17)
+                label(title, size: 13, line: wideLetters ? 19 : 17)
             }
             .padding(.horizontal, 8).frame(height: 32).contentShape(.rect)
         }
@@ -109,9 +109,9 @@ struct PanelView: View {
     private func animals(_ colors: Colors) -> some View {
         VStack(spacing: 8) {
             HStack {
-                label(Text.animal, size: 13, line: korean ? 19 : 17, weight: .semibold)
+                label(Text.animal, size: 13, line: wideLetters ? 19 : 17, weight: .semibold)
                 Spacer()
-                label(model.animal.name, size: 13, line: korean ? 19 : 17).foregroundStyle(colors.small)
+                label(model.animal.name, size: 13, line: wideLetters ? 19 : 17).foregroundStyle(colors.small)
             }
             .padding(.horizontal, 4)
             VStack(spacing: 4) {
@@ -174,30 +174,16 @@ struct PanelView: View {
         VStack(alignment: .leading, spacing: 0) {
             header(Text.history)
             if model.sessions.isEmpty {
-                row(colors) { label(Text.noHistory, size: 13, line: korean ? 19 : 17).foregroundStyle(colors.small).frame(maxWidth: .infinity, alignment: .leading) }
+                row(colors) { label(Text.noHistory, size: 13, line: wideLetters ? 19 : 17).foregroundStyle(colors.small).frame(maxWidth: .infinity, alignment: .leading) }
             } else {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 0) { ForEach(model.sessions) { session($0, colors) } }
+                    HistoryList(sessions: model.sessions, dark: scheme == .dark)
                 }
-                .frame(height: 340)
+                .frame(maxHeight: 400)    // 기록이 적으면 그만큼만 차지한다.
             }
         }
         .padding(EdgeInsets(top: 12, leading: 16, bottom: 8, trailing: 16))
         .buttonStyle(Press())
-    }
-
-    private func session(_ session: Session, _ colors: Colors) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            label(Text.period(session), size: 13, line: korean ? 19 : 17, weight: .semibold)
-            label(Text.reason(session), size: 12, line: korean ? 18 : 16)
-            ForEach(Text.sleeps(session), id: \.text) { sleep in
-                label(sleep.text, size: 12, line: korean ? 18 : 16).foregroundStyle(sleep.isProblem ? colors.problem : colors.small)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, 10)
-        .overlay(alignment: .top) { colors.line.frame(height: 1) }
-        .accessibilityElement(children: .combine)
     }
 
     private func row(_ colors: Colors, @ViewBuilder _ content: () -> some View) -> some View {
@@ -206,7 +192,7 @@ struct PanelView: View {
 
     private func action(_ title: String, _ run: @escaping () -> Void) -> some View {
         Button(action: run) {
-            label(title, size: 13, line: korean ? 19 : 17).frame(maxWidth: .infinity, minHeight: 40, alignment: .leading).contentShape(.rect)
+            label(title, size: 13, line: wideLetters ? 19 : 17).frame(maxWidth: .infinity, minHeight: 40, alignment: .leading).contentShape(.rect)
         }
     }
 
@@ -216,8 +202,8 @@ struct PanelView: View {
                         isOn: Bool, set: @escaping @MainActor @Sendable (Bool) -> Void) -> some View {
         Toggle(isOn: Binding(get: { isOn }, set: set)) {
             VStack(alignment: .leading, spacing: 0) {
-                label(title, size: 13, line: korean ? 19 : 17, weight: bold ? .semibold : .regular)
-                if let detail { label(detail, size: 11, line: korean ? 16 : 14).foregroundStyle(colors.small) }
+                label(title, size: 13, line: wideLetters ? 19 : 17, weight: bold ? .semibold : .regular)
+                if let detail { label(detail, size: 11, line: wideLetters ? 16 : 14).foregroundStyle(colors.small) }
             }
         }
         .toggleStyle(Switch(onColor: colors.switchOn, offColor: colors.switchOff))
@@ -246,7 +232,7 @@ func label(_ text: String, size: CGFloat, line: CGFloat, weight: Font.Weight = .
 
 /// 한국어를 단어 중간에서 줄바꿈하지 않도록 글자 사이를 붙인다.
 private func keepingWords(_ text: String) -> String {
-    guard korean else { return text }
+    guard language == .ko else { return text }
     return text.split(separator: " ", omittingEmptySubsequences: false)
         .map { $0.map(String.init).joined(separator: "\u{2060}") }.joined(separator: " ")
 }
@@ -289,7 +275,6 @@ private struct Colors {
     var text: Color { hex(dark ? 0xF2F3F5 : 0x1D1D1F) }
     var small: Color { hex(dark ? 0xA4ACB6 : 0x656C75) }
     var note: Color { hex(dark ? 0xB3BAC3 : 0x565D66) }
-    var problem: Color { hex(dark ? 0xFF9F5A : 0xB84A00) }
     var switchOn: Color { hex(0xFF7A1A) }
     var switchOff: Color { hex(dark ? 0x5B626C : 0xC3C8CE) }
     var selected: Color { hex(dark ? 0x5A3823 : 0xFFE3CF) }

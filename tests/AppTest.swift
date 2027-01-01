@@ -51,7 +51,25 @@ RunLoop.main.add(closer, forMode: .common)
 
 Task {
     await wait(0.5)
-    if !korean {    // 영어로 띄웠을 때는 글만 본다.
+    if language == .ja || language == .zh {    // 다른 언어로는 스크립트와 이어지는 것과 섞인 글만 본다.
+        fake("allowed", "")
+        var all = texts()
+        ok("\(language): 꺼졌을 때 상태를 읽는다", app.state == .off)
+        app.setUntilDone(true); app.turnOn(); await settle()
+        all += texts()
+        ok("\(language): 켜졌을 때 상태를 읽는다", app.state == .on && app.model.untilDone)
+        for reason in ["manual", "done", "battery 20", "time 14400", "unknown"] {
+            fake("history", "100 on\n200 slept 260\n400 off \(reason)\n410 slept 500\n"); app.render()
+            let session = app.model.sessions[0]
+            all += app.model.ruleText + Text.reason(session) + Text.period(session) + Text.sleeps(session).map(\.text).joined() + Text.day(session.start)
+        }
+        ok("\(language): 한글이 섞이지 않는다", !all.contains { ("가"..."힣").contains($0) })
+        app.turnOff(); await settle()
+        ok("\(language): 끌 수 있다", app.state == .off)
+        UserDefaults.standard.removeObject(forKey: "untilDone")
+        exit(fails == 0 ? 0 : 1)
+    }
+    if language == .en {    // 영어로 띄웠을 때는 글만 본다.
         fake("allowed", "")
         var all = texts()
         ok("꺼졌을 때 영어로 보인다", app.state == .off && app.model.subtitle == "Off")

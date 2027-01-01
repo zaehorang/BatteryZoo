@@ -176,4 +176,9 @@ ok "영어로 주의를 알린다" '[[ "$out" == Warning:* ]] && english'
 echo 0 > "$T/flag"; rm "$T/allowed"; run on
 ok "영어로 켜지 못한 까닭을 알린다" '[ $code = 3 ] && [[ "$out" == "Could not turn on."* ]] && english'
 
+export KEEP_AWAKE_LANG=ja; run on
+ok "일본어 앱에는 알림창에 보이는 글을 일본어로 준다" '[ $code = 3 ] && [ "$out" = "オンにできませんでした。" ]'
+export KEEP_AWAKE_LANG=zh; run status
+ok "중국어 앱에도 상태는 영어로 준다" '[[ "$out" == Off:* ]] && english'
+
 [ $fails = 0 ] && echo "모두 통과" || { echo "$fails개 실패"; exit 1; }
