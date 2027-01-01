@@ -39,9 +39,11 @@ func texts() -> String {
 }
 
 // 알림창이 뜨면 기록하고 answer로 닫는다.
+var closed: NSWindow?    // 맥이 바쁘면 닫히기 전에 또 불리므로, 같은 창은 한 번만 센다.
 let closer = Timer(timeInterval: 0.1, repeats: true) { _ in
     MainActor.assumeIsolated {
-        guard let window = NSApp.modalWindow else { return }
+        guard let window = NSApp.modalWindow, window !== closed else { return }
+        closed = window
         let texts = window.contentView?.subviews.compactMap { ($0 as? NSTextField)?.stringValue } ?? []
         alerts.append(texts.joined(separator: " "))
         NSApp.stopModal(withCode: answer)
