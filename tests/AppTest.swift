@@ -65,7 +65,7 @@ Task {
         app.turnOff(); await settle()
         ok("영어로도 끌 수 있다", app.state == .off)
         for reason in ["manual", "done", "battery 20", "time 14400"] {
-            fake("last-off", "\(Date().timeIntervalSince1970) \(reason)"); app.render()
+            fake("history", "1 on\n\(Date().timeIntervalSince1970) off \(reason)\n"); app.render()
             ok("영어로 꺼진 이유를 보여 준다: \(app.model.lastOff ?? "없음")", app.model.lastOff != nil && !app.model.ruleText.contains { ("가"..."힣").contains($0) })
         }
         UserDefaults.standard.removeObject(forKey: "untilDone")
@@ -79,9 +79,9 @@ Task {
     await wait(0.3)
     let height = app.panel.frame.height
     click(x: 60, y: height - 28); await wait(0.3)
-    ok("설정 단추를 누르면 설정 화면으로 바뀐다", app.model.showsSettings && app.panel.frame.height < height)
+    ok("설정 단추를 누르면 설정 화면으로 바뀐다", app.model.page == .settings && app.panel.frame.height < height)
     click(x: 22, y: 28); await wait(0.3)
-    ok("뒤로 돌아온다", !app.model.showsSettings && app.panel.frame.height == height)
+    ok("뒤로 돌아온다", app.model.page == .main && app.panel.frame.height == height)
     app.panel.cancelOperation(nil)
     ok("Esc로 닫힌다", !app.panel.isVisible && !app.model.isOpen)
     await wait(0.3); app.togglePanel(); await wait(0.3)
@@ -148,11 +148,25 @@ Task {
     app.turnOff(); await settle()
     ok("끄면 하품하며 잠든다", app.state == .off && app.animation != nil)
     for (reason, words) in [("manual", "직접"), ("done", "작업이 끝나"), ("battery 20", "20%"), ("time 14400", "4시간")] {
-        fake("last-off", "\(Date().timeIntervalSince1970) \(reason)"); app.render()
+        fake("history", "1 on\n\(Date().timeIntervalSince1970) off \(reason)\n"); app.render()
         ok("꺼진 이유를 보여 준다: \(app.model.lastOff ?? "없음")", app.model.ruleText.contains(words) && app.model.ruleText.hasSuffix(Text.ruleOff))
     }
-    fake("last-off", "\(Date().timeIntervalSince1970) other"); app.render()
+    fake("history", "1 on\n\(Date().timeIntervalSince1970) off other\n"); app.render()
     ok("모르는 이유는 보여 주지 않는다", app.model.ruleText == Text.ruleOff)
+
+    let log = "100 on\n200 slept 260\n200 slept 260\n깨진 줄\n400 off done\n410 slept 500\n600 slept 700\n1000 on\n2000 on\n"
+    let read = Session.read(log, isOn: true)
+    ok("기록을 최근 것부터 묶는다", read.map(\.start.timeIntervalSince1970) == [2000, 1000, 100])
+    ok("켜져 있는 것과 밖에서 꺼진 것을 가린다", read[0].end == .stillOn && read[1].end == .unseen)
+    ok("켜진 동안 잠든 것과 꺼진 뒤 처음 잠든 것을 가린다", read[2].sleptWhileOn.count == 1 && read[2].sleptAfter?.timeIntervalSince1970 == 410)
+    ok("켜진 동안 잠들었으면 눈에 띄게 알린다", Text.sleeps(read[2]).map(\.isProblem) == [true, false])
+    ok("밖에서 꺼졌으면 잠들지 않았다고 하지 않는다", Text.sleeps(read[1]).isEmpty)
+    fake("history", log); app.render()
+    if !app.panel.isVisible { app.togglePanel(); await wait(0.3) }
+    click(x: 280, y: app.panel.frame.height - 28); await wait(0.3)
+    ok("기록 단추를 누르면 기록 화면으로 바뀐다", app.panel.isVisible && app.model.page == .history)
+    click(x: 22, y: 28); await wait(0.3)
+    ok("기록에서 뒤로 돌아온다", app.model.page == .main)
     await wait(4.4)
     ok("잠든 그림은 메뉴 막대 색을 따른다", app.animation == nil && app.item.button?.image?.isTemplate == true)
     app.setUntilDone(true); app.turnOn(); await settle()

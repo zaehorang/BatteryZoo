@@ -12,9 +12,9 @@ say() { if [ "$KEEP_AWAKE_LANG" = ko ]; then echo "$1"; else echo "$2"; fi; }
 case "$1" in
   setup) [ -f "$S/refuse" ] && { echo "승인되지 않았습니다." >&2; exit 4; }; touch "$S/allowed"; exit ;;
   on) [ -f "$S/allowed" ] || { echo "setup을 먼저 실행하세요."; exit 3; }
-      echo "14400 20 $(date +%s)" > "$S/active"; rm -f "$S/until-done"; [ "${2:-}" = --until-done ] && touch "$S/until-done" ;;
+      echo "14400 20 $(date +%s)" > "$S/active"; echo "$(date +%s) on" >> "$S/history"; rm -f "$S/until-done"; [ "${2:-}" = --until-done ] && touch "$S/until-done" ;;
   until-done) if [ "${2:-}" = off ]; then rm -f "$S/until-done"; else touch "$S/until-done"; fi ;;
-  off) [ -f "$S/stuck" ] && { echo "실패"; exit 1; }; rm -f "$S/active" "$S/until-done"; echo "$(date +%s) manual" > "$S/last-off" ;;
+  off) [ -f "$S/stuck" ] && { echo "실패"; exit 1; }; rm -f "$S/active" "$S/until-done"; echo "$(date +%s) off manual" >> "$S/history" ;;
 esac
 ACTIVE=; [ -f "$S/active" ] && ACTIVE=1
 [ "$1" = status ] && [ -f "$S/slow" ] && sleep 1
@@ -29,7 +29,7 @@ M
   -c "Add CFBundlePackageType string APPL" -c "Add CFBundleDevelopmentRegion string en" \
   -c "Add CFBundleLocalizations array" -c "Add CFBundleLocalizations:0 string en" -c "Add CFBundleLocalizations:1 string ko" "$APP/Contents/Info.plist" >/dev/null
 cp tests/AppTest.swift "$T/main.swift"
-swiftc -O -swift-version 6 -default-isolation MainActor app/App.swift app/Panel.swift app/PanelView.swift app/StageCard.swift app/Text.swift app/Animal.swift app/Motion.swift "$T/main.swift" -o "$APP/Contents/MacOS/Test"
+swiftc -O -swift-version 6 -default-isolation MainActor app/App.swift app/Panel.swift app/PanelView.swift app/StageCard.swift app/History.swift app/Text.swift app/Animal.swift app/Motion.swift "$T/main.swift" -o "$APP/Contents/MacOS/Test"
 export CFFIXED_USER_HOME="$T/home"
 "$APP/Contents/MacOS/Test" -AppleLanguages "(ja)"    # 한국어가 아니면 영어
 rm -f "$S"/*

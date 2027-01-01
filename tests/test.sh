@@ -36,17 +36,22 @@ cat > "$T/bin/ioreg" <<'M'
 echo "\"AppleClamshellState\" = $(cat "$T/lid")"; echo '"AppleClamshellCausesSleep" = Yes'
 M
 printf '#!/bin/bash\n' > "$T/bin/sleep"
+cat > "$T/bin/sysctl" <<'M'
+#!/bin/bash
+[ "$2" = kern.sleeptime ] && n=1 || n=2
+echo "{ sec = $(cut -d' ' -f$n "$T/slept"), usec = 1 } Thu"
+M
 printf '#!/bin/bash\ncat "$T/procs/$4" 2>/dev/null\n' > "$T/bin/ps"
 printf '#!/bin/bash\ncat "$T/open" 2>/dev/null\n' > "$T/bin/lsof"
 chmod +x "$T/bin"/*
-sed -E "s#(/usr/bin|/usr/sbin|/bin)/(pmset|sudo|launchctl|osascript|ioreg|sleep|ps|lsof)#$T/bin/\2#g" "$SRC" > "$S"
-if sed "s#$T/bin/##g" "$S" | grep -qE '(/usr/s?bin|/bin)/(pmset|sudo|launchctl|osascript|ps|lsof) '; then echo "가짜로 바꾸지 못한 명령이 있습니다."; exit 1; fi
+sed -E "s#(/usr/bin|/usr/sbin|/bin)/(pmset|sudo|launchctl|osascript|ioreg|sleep|ps|lsof|sysctl)#$T/bin/\2#g" "$SRC" > "$S"
+if sed "s#$T/bin/##g" "$S" | grep -qE '(/usr/s?bin|/bin)/(pmset|sudo|launchctl|osascript|ps|lsof|sysctl) '; then echo "가짜로 바꾸지 못한 명령이 있습니다."; exit 1; fi
 
 fails=0
 ok() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fails=$((fails + 1)); fi; }
 reset() {
   rm -rf "$HOME"; mkdir "$HOME"; rm -rf "$T/loaded" "$T/log" "$T/admin" "$T/open" "$T/procs" "$T/refuse"; mkdir "$T/procs"; touch "$T/allowed"
-  echo 0 > "$T/flag"; echo AC > "$T/power"; echo 80 > "$T/charge"; echo No > "$T/lid"
+  echo 0 > "$T/flag"; echo AC > "$T/power"; echo 80 > "$T/charge"; echo No > "$T/lid"; echo "1 2" > "$T/slept"
 }
 run() { out=$(/bin/bash "$S" "$@" 2>&1); code=$?; }
 tick() { /bin/bash "$STATE/keep-awake.sh" tick; }
@@ -77,21 +82,40 @@ echo 20 > "$T/charge"; tick
 ok "배터리 하한이 되면 꺼진다" '! on_now'
 run on
 ok "배터리가 이미 하한이면 켜지 않는다" '[ $code != 0 ] && ! on_now'
-last() { cut -d' ' -f2- "$STATE/last-off" 2>/dev/null; }
+last() { grep -v ' slept ' "$STATE/history" 2>/dev/null | tail -n 1 | cut -d' ' -f3-; }
+events() { cut -d' ' -f2 "$STATE/history" 2>/dev/null | tr '\n' ' '; }
 reset; run on; run off
 ok "직접 끄면 그렇게 적는다" '[ "$(last)" = manual ] && [[ "$out" == *"직접 끔"* ]]'
 run off
 ok "이미 꺼져 있으면 이유를 바꾸지 않는다" '[ "$(last)" = manual ]'
-echo Battery > "$T/power"; run on; touch -t 202001010000 "$STATE/last-off"; run status
-ok "다시 켜면 지난 이유를 지운다" '[ ! -f "$STATE/last-off" ]'
+echo Battery > "$T/power"; run on; echo 0 > "$T/flag"; run status; echo 1 > "$T/flag"
+ok "다시 켠 뒤 밖에서 껐으면 지난 이유를 보여 주지 않는다" '[[ "$out" == 꺼짐:* && "$out" != *"마지막으로"* ]]'
 echo 20 > "$T/charge"; tick; run status
 ok "배터리 때문에 꺼지면 그렇게 적는다" '[ "$(last)" = "battery 20" ] && [[ "$out" == *"배터리 20% 이하로 꺼짐"* ]]'
 echo 80 > "$T/charge"; run on 30m; echo $(( $(date +%s) - 1801 )) > "$STATE/unplugged"; tick; run status
 ok "시간 때문에 꺼지면 그렇게 적는다" '[ "$(last)" = "time 1800" ] && [[ "$out" == *"0시간 30분 지나"* ]]'
-run on; touch -t 202001010000 "$STATE/last-off"; run status; echo 0 > "$T/flag"; echo 10 > "$T/charge"; tick; run status
-ok "밖에서 껐으면 이유를 지어내지 않는다" '[ ! -f "$STATE/last-off" ] && [[ "$out" != *"마지막으로"* ]]'
+run on; echo 0 > "$T/flag"; echo 10 > "$T/charge"; tick; run status
+ok "밖에서 껐으면 이유를 지어내지 않는다" '[ -z "$(last)" ] && [[ "$out" != *"마지막으로"* ]]'
 reset; run on; echo broken > "$STATE/active"; tick
-ok "상태 파일이 깨져 꺼지면 이유를 적지 않는다" '! on_now && [ ! -f "$STATE/last-off" ]'
+ok "상태 파일이 깨져 꺼지면 이유를 모른다고 적는다" '! on_now && [ "$(last)" = unknown ]'
+
+# 기록
+now=$(date +%s)
+reset; run on; run on; run off; run off; run on
+ok "켜고 끈 것을 한 번씩만 적는다" '[ "$(events)" = "on off on " ]'
+reset; run on; tick; run status
+ok "켜기 전에 잠든 것은 적지 않는다" '[ "$(events)" = "on " ]'
+echo "$((now - 100)) on" > "$STATE/history"; echo "$((now - 90)) $((now - 80))" > "$T/slept"; tick; tick; run status
+ok "켜진 동안 잠들면 한 번 적는다" '[ "$(events)" = "on slept " ] && grep -q "^$((now - 90)) slept $((now - 80))$" "$STATE/history"'
+echo "$((now - 70)) $((now - 60))" > "$T/slept"; run off
+ok "끄기 직전에 잠든 것도 적는다" '[ "$(events)" = "on slept slept off " ]'
+echo "$((now + 50)) $((now + 60))" > "$T/slept"; run status
+echo "$((now + 70)) $((now + 80))" > "$T/slept"; run status
+ok "꺼진 뒤에는 처음 잠든 것만 적고 이유는 남는다" '[ "$(events)" = "on slept slept off slept " ] && [[ "$out" == *"직접 끔"* ]]'
+for i in $(seq 250); do echo "$i on"; done > "$STATE/history"; run on
+ok "기록은 200줄까지만 남긴다" '[ $(wc -l < "$STATE/history") -eq 200 ]'
+reset; run status
+ok "켠 적이 없으면 기록을 만들지 않는다" '[ ! -e "$STATE/history" ]'
 reset; run on; echo Battery > "$T/power"; tick; first=$(cat "$STATE/unplugged"); echo AC > "$T/power"; tick
 ok "다시 충전하면 시간을 처음부터 센다" '[ -n "$first" ] && [ ! -f "$STATE/unplugged" ] && on_now'
 run off

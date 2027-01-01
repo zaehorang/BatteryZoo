@@ -2,10 +2,11 @@
 import SwiftUI
 
 @Observable final class PanelModel {
+    enum Page { case main, settings, history }
     enum Rule { case charging, battery(secondsLeft: Double, floor: Int) }
 
     var isOpen = false
-    var showsSettings = false
+    var page = Page.main
     var state: App.State?       // nil이면 아직 읽지 못했다.
     var busy = false
     var problem = ""            // state가 unknown일 때 보여 줄 안내
@@ -17,12 +18,18 @@ import SwiftUI
     var scene: (motion: Motion, start: Date)?    // 켜고 끌 때의 큰 움직임
     var untilDone = false
     var sawWork = false         // 켠 뒤에 작업을 봤다. 그래야 작업이 끝날 때 꺼진다.
-    var lastOff: String?        // 마지막으로 꺼진 시각과 이유
+    var sessions: [Session] = []    // 켜고 끈 기록. 최근 것이 먼저다.
     var motionOff = false
     var reduceMotion = false
     var openAtLogin = false
 
     var awake: Bool { state == .on || autoOffBroken }
+
+    /// 마지막으로 꺼진 시각과 이유. 이유를 모르면 nil이다.
+    var lastOff: String? {
+        guard case .off(let at, let reason, let value) = sessions.first?.end else { return nil }
+        return Text.lastOff(at, reason: reason, value: value)
+    }
 
     var subtitle: String {
         if busy { return Text.working }
@@ -54,7 +61,11 @@ struct PanelView: View {
     var body: some View {
         let colors = Colors(dark: scheme == .dark)
         Group {
-            if model.showsSettings { settings(colors) } else { main(colors) }
+            switch model.page {
+            case .main: main(colors)
+            case .settings: settings(colors)
+            case .history: history(colors)
+            }
         }
         .frame(width: 320)
         .foregroundStyle(colors.text)
@@ -75,17 +86,24 @@ struct PanelView: View {
                 .padding(EdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14))
                 .background(colors.card, in: .rect(cornerRadius: 14))
             animals(colors)
-            Button(action: app.openSettings) {
-                HStack(spacing: 8) {
-                    Image(systemName: "slider.horizontal.3").font(.system(size: 14, weight: .medium)).frame(width: 16)
-                    label(Text.settings, size: 13, line: korean ? 19 : 17)
-                    Spacer()
-                }
-                .padding(.horizontal, 8).frame(height: 32).contentShape(.rect)
+            HStack(spacing: 0) {
+                link(Text.settings, "slider.horizontal.3", app.openSettings)
+                Spacer()
+                link(Text.history, "clock.arrow.circlepath") { model.page = .history }
             }
         }
         .padding(12)
         .buttonStyle(Press())
+    }
+
+    private func link(_ title: String, _ symbol: String, _ run: @escaping () -> Void) -> some View {
+        Button(action: run) {
+            HStack(spacing: 8) {
+                Image(systemName: symbol).font(.system(size: 14, weight: .medium)).frame(width: 16)
+                label(title, size: 13, line: korean ? 19 : 17)
+            }
+            .padding(.horizontal, 8).frame(height: 32).contentShape(.rect)
+        }
     }
 
     private func animals(_ colors: Colors) -> some View {
@@ -123,16 +141,7 @@ struct PanelView: View {
 
     private func settings(_ colors: Colors) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 6) {
-                Button { model.showsSettings = false } label: {
-                    Image(systemName: "chevron.left").font(.system(size: 14, weight: .semibold)).frame(width: 28, height: 28).contentShape(.rect)
-                }
-                .accessibilityLabel(Text.back)
-                .padding(.leading, -8)
-                SwiftUI.Text(Text.settings).font(.system(size: 17, weight: .semibold)).accessibilityAddTraits(.isHeader)
-            }
-            .frame(height: 32)
-            .padding(.bottom, 8)
+            header(Text.settings)
             row(colors) {
                 toggle(Text.animate, detail: model.reduceMotion ? Text.reduceMotionNote : nil, colors,
                        isOn: !model.motionOff && !model.reduceMotion) { _ in app.toggleMotion() }
@@ -144,6 +153,51 @@ struct PanelView: View {
         }
         .padding(EdgeInsets(top: 12, leading: 16, bottom: 8, trailing: 16))
         .buttonStyle(Press())
+    }
+
+    private func header(_ title: String) -> some View {
+        HStack(spacing: 6) {
+            Button { model.page = .main } label: {
+                Image(systemName: "chevron.left").font(.system(size: 14, weight: .semibold)).frame(width: 28, height: 28).contentShape(.rect)
+            }
+            .accessibilityLabel(Text.back)
+            .padding(.leading, -8)
+            SwiftUI.Text(title).font(.system(size: 17, weight: .semibold)).accessibilityAddTraits(.isHeader)
+        }
+        .frame(height: 32)
+        .padding(.bottom, 8)
+    }
+
+    // MARK: 기록 화면
+
+    private func history(_ colors: Colors) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            header(Text.history)
+            if model.sessions.isEmpty {
+                row(colors) { label(Text.noHistory, size: 13, line: korean ? 19 : 17).foregroundStyle(colors.small).frame(maxWidth: .infinity, alignment: .leading) }
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) { ForEach(model.sessions) { session($0, colors) } }
+                }
+                .frame(height: 340)
+            }
+        }
+        .padding(EdgeInsets(top: 12, leading: 16, bottom: 8, trailing: 16))
+        .buttonStyle(Press())
+    }
+
+    private func session(_ session: Session, _ colors: Colors) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            label(Text.period(session), size: 13, line: korean ? 19 : 17, weight: .semibold)
+            label(Text.reason(session), size: 12, line: korean ? 18 : 16)
+            ForEach(Text.sleeps(session), id: \.text) { sleep in
+                label(sleep.text, size: 12, line: korean ? 18 : 16).foregroundStyle(sleep.isProblem ? colors.problem : colors.small)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 10)
+        .overlay(alignment: .top) { colors.line.frame(height: 1) }
+        .accessibilityElement(children: .combine)
     }
 
     private func row(_ colors: Colors, @ViewBuilder _ content: () -> some View) -> some View {
@@ -235,6 +289,7 @@ private struct Colors {
     var text: Color { hex(dark ? 0xF2F3F5 : 0x1D1D1F) }
     var small: Color { hex(dark ? 0xA4ACB6 : 0x656C75) }
     var note: Color { hex(dark ? 0xB3BAC3 : 0x565D66) }
+    var problem: Color { hex(dark ? 0xFF9F5A : 0xB84A00) }
     var switchOn: Color { hex(0xFF7A1A) }
     var switchOff: Color { hex(dark ? 0x5B626C : 0xC3C8CE) }
     var selected: Color { hex(dark ? 0x5A3823 : 0xFFE3CF) }

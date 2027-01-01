@@ -9,7 +9,9 @@ STATE="$HOME/.local/state/keep-awake"
 ACTIVE="$STATE/active"    # "배터리로 버틸 시간(초) 배터리하한 켠시각(epoch)"
 UNPLUGGED="$STATE/unplugged"    # 충전기를 뺀 시각(epoch). 충전 중에는 없다.
 UNTIL_DONE="$STATE/until-done"    # 있으면 작업이 끝날 때 끈다. 작업을 마지막으로 본 시각(epoch), 아직 못 봤으면 빈 파일.
-LAST_OFF="$STATE/last-off"    # 마지막으로 꺼진 "시각(epoch) 이유 값". 이유는 done, battery(하한%), time(초), manual. 모르면 적지 않는다.
+# 한 줄에 하나씩 "시각(epoch) on", "시각 off 이유 값", "잠든시각 slept 깬시각"을 적는다.
+# 이유는 done, battery(하한%), time(초), manual, unknown. 밖에서 끄면 off 줄이 없다.
+HISTORY="$STATE/history"
 UNSURE=60    # 알아볼 수 없는 Codex 기록은 마지막으로 바뀐 뒤 이만큼(분) 작업 중으로 본다. 영영 켜져 있지 않게 한다.
 GRACE=180    # 작업이 이만큼(초) 계속 안 보이면 끝난 것으로 본다. 이어지는 작업 사이에 꺼지지 않게 한다.
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
@@ -78,6 +80,26 @@ sleep_if_closed() {
   if lid_closed; then /usr/bin/pmset sleepnow >/dev/null; fi
 }
 
+record() {
+  mkdir -p "$STATE"
+  { tail -n 199 "$HISTORY" 2>/dev/null; echo "$*"; } > "$HISTORY.$$" && mv "$HISTORY.$$" "$HISTORY"
+}
+
+# 마지막으로 켜거나 끈 뒤에 맥이 잠들었으면 적는다. 끈 뒤에는 처음 본 것 하나만 적는다.
+note_sleep() {
+  local last at kind rest slept woke
+  last=$(tail -n 1 "$HISTORY" 2>/dev/null)
+  read -r at kind rest <<< "$last"
+  [ -n "$kind" ] || return 0
+  slept=$(/usr/sbin/sysctl -n kern.sleeptime) woke=$(/usr/sbin/sysctl -n kern.waketime)
+  [[ "$slept" =~ sec\ =\ ([0-9]+) ]] && slept=${BASH_REMATCH[1]} || return 0
+  [[ "$woke" =~ sec\ =\ ([0-9]+) ]] && woke=${BASH_REMATCH[1]} || return 0
+  if [ "$kind" = slept ]; then
+    [ "$slept" -gt "$at" ] && [[ "$(grep -v ' slept ' "$HISTORY" | tail -n 1)" == *" on" ]] || return 0
+  fi
+  [ "$slept" -ge "$at" ] && [ "$woke" -ge "$slept" ] && record "$slept slept $woke"
+}
+
 on_battery() { [[ "$(/usr/bin/pmset -g batt)" == *"Battery Power"* ]]; }
 track_power() {
   if on_battery; then [ -s "$UNPLUGGED" ] || date +%s > "$UNPLUGGED"; else rm -f "$UNPLUGGED"; fi
@@ -135,7 +157,8 @@ expired() {
 
 last_off() {
   local at reason value
-  read -r at reason value 2>/dev/null < "$LAST_OFF" || return 0
+  read -r at reason value < <(grep -v ' slept ' "$HISTORY" 2>/dev/null | tail -n 1 | sed -n 's/ off / /p')
+  [ -n "$at" ] || return 0
   at=$(date -r "$at" '+%m/%d %H:%M')
   case "$reason" in
     done) say "마지막으로 꺼진 이유: ${at}에 작업이 끝나 꺼짐" "Last turned off: ${at}, because work was done." ;;
@@ -147,12 +170,12 @@ last_off() {
 }
 
 tick() {
-  [ -f "$ACTIVE" ] && { track_power; track_work; }
+  [ -f "$ACTIVE" ] && { note_sleep; track_power; track_work; }
   expired || return 0
   if [ "$(flag)" = 1 ]; then
     local reason=$REASON
     set_flag 0 || return 1    # 실패하면 30초 뒤 다시 시도한다.
-    if [ -n "$reason" ]; then echo "$(date +%s) $reason" > "$LAST_OFF"; else rm -f "$LAST_OFF"; fi
+    record "$(date +%s) off ${reason:-unknown}"
     sleep_if_closed
   fi
   expired || return 0         # 그사이 다시 켰으면 그대로 둔다.
@@ -162,7 +185,7 @@ tick() {
 
 status() {
   local span floor started since limit
-  [ "$LAST_OFF" -ot "$ACTIVE" ] && rm -f "$LAST_OFF"    # 다시 켠 뒤에는 지난 이유다. 밖에서 끄면 이유를 모른다.
+  note_sleep
   if [ "$(flag)" = 1 ] && loaded && read -r span floor started 2>/dev/null < "$ACTIVE"; then
     limit=$(say "$(( span / 3600 ))시간 $(( span % 3600 / 60 ))분" "$(( span / 3600 ))h $(( span % 3600 / 60 ))m")
     if on_battery; then
@@ -206,7 +229,7 @@ until_done() {
 }
 
 on() {
-  local span floor secs until_done= arg args=()
+  local span floor secs was until_done= arg args=()
   for arg in "$@"; do
     if [ "$arg" = --until-done ]; then until_done=1; else args+=("$arg"); fi
   done
@@ -222,12 +245,15 @@ on() {
   track_power
   if expired; then rm -f "$ACTIVE"; die "$(say "배터리가 이미 ${floor}% 이하라서 켜지 않았습니다." "Not turned on. The battery is already at or below ${floor}%.")"; fi
   # 자동 꺼짐이 준비된 뒤에만 켠다.
+  was=$(flag)
   load_agent || { rm -f "$ACTIVE" "$UNPLUGGED" "$UNTIL_DONE"; unload_agent; die "$(say "자동 꺼짐을 준비하지 못해 켜지 않았습니다." "Not turned on. Could not set up automatic turn-off.")"; }
   set_flag 1 || {
     rm -f "$ACTIVE" "$UNPLUGGED" "$UNTIL_DONE"; unload_agent
     say "켜지 못했습니다. 처음이라면 setup을 먼저 실행하세요." "Could not turn on. If this is the first time, run setup first." >&2
     exit 3    # 앱은 3을 받으면 setup을 권한다.
   }
+  # 켜진 채로 다시 켜면 새로 켠 것으로 적지 않는다.
+  [ "$was" = 1 ] && [[ "$(grep -v ' slept ' "$HISTORY" 2>/dev/null | tail -n 1)" == *" on" ]] || record "$(date +%s) on"
   if [ -n "$until_done" ]; then : > "$UNTIL_DONE"; track_work; fi
   status
 }
@@ -236,7 +262,8 @@ off() {
   if [ "$(flag)" = 1 ]; then
     set_flag 0 || die "$(say "끄지 못했습니다. 터미널에서 sudo pmset -a disablesleep 0 을 실행하세요." "Could not turn off. Run sudo pmset -a disablesleep 0 in Terminal.")"
     rm -f "$ACTIVE" "$UNPLUGGED" "$UNTIL_DONE"; unload_agent
-    mkdir -p "$STATE" && echo "$(date +%s) manual" > "$LAST_OFF"
+    note_sleep
+    record "$(date +%s) off manual"
     status
     sleep_if_closed
   else

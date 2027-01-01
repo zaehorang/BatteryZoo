@@ -14,6 +14,8 @@ enum Text {
     static let untilDone = t("작업이 끝나면 끄기", "Turn off when work is done")
     static let untilDoneDetail = t("Claude Code와 Codex가 모두 3분 쉴 때", "When Claude Code and Codex are both idle for 3 minutes")
     static let settings = t("설정", "Settings")
+    static let history = t("기록", "History")
+    static let noHistory = t("아직 기록이 없습니다", "No history yet")
     static let back = t("뒤로", "Back")
     static let reduceMotionNote = t("macOS의 동작 줄이기가 켜져 있습니다", "Reduce Motion is on in macOS")
     static let openAtLogin = t("로그인할 때 열기", "Open at login")
@@ -65,10 +67,7 @@ enum Text {
     }
 
     static func lastOff(_ date: Date, reason: String, value: Int) -> String? {
-        let format = DateFormatter()
-        format.locale = Locale(identifier: korean ? "ko_KR" : "en_US")
-        format.setLocalizedDateFormatFromTemplate(Calendar.current.isDateInToday(date) ? "jmm" : "MMMdjmm")
-        let at = format.string(from: date)
+        let at = time(date, withDay: !Calendar.current.isDateInToday(date))
         switch reason {
         case "done": return t("\(at)에 작업이 끝나 꺼짐", "Turned off because work was done (\(at))")
         case "battery": return t("\(at)에 배터리 \(value)% 이하로 꺼짐", "Turned off at \(value)% battery (\(at))")
@@ -76,6 +75,51 @@ enum Text {
         case "manual": return t("\(at)에 직접 끔", "You turned it off (\(at))")
         default: return nil
         }
+    }
+
+    static func time(_ date: Date, withDay: Bool) -> String {
+        let format = DateFormatter()
+        format.locale = Locale(identifier: korean ? "ko_KR" : "en_US")
+        format.setLocalizedDateFormatFromTemplate(withDay ? "MMMdjmm" : "jmm")
+        return format.string(from: date)
+    }
+
+    // 기록 화면의 한 칸. 날짜는 켠 날과 다를 때만 다시 적는다.
+    static func period(_ session: Session) -> String {
+        let start = time(session.start, withDay: true)
+        guard case .off(let end, _, _) = session.end else { return start }
+        return "\(start) – \(time(end, after: session.start))"
+    }
+
+    static func reason(_ session: Session) -> String {
+        guard case .off(let end, let reason, let value) = session.end else {
+            return session.end == .stillOn ? t("켜져 있음", "Still on") : t("꺼진 시각과 이유를 모름", "Unknown when or why it turned off")
+        }
+        let why = switch reason {
+        case "done": t("작업이 끝나 꺼짐", "Work was done")
+        case "battery": t("배터리 \(value)% 이하로 꺼짐", "Battery reached \(value)%")
+        case "time": t("충전기를 뺀 지 \(duration(value / 60)) 지나 꺼짐", "\(duration(value / 60)) after unplugging")
+        case "manual": t("직접 끔", "You turned it off")
+        default: t("꺼진 이유를 모름", "Unknown reason")
+        }
+        return "\(why) · \(t("\(duration(max(0, Int(end.timeIntervalSince(session.start)) / 60))) 동안 켜짐", "on for \(duration(max(0, Int(end.timeIntervalSince(session.start)) / 60)))"))"
+    }
+
+    static func sleeps(_ session: Session) -> [(text: String, isProblem: Bool)] {
+        var lines = session.sleptWhileOn.map { sleep in
+            let at = time(sleep.from, after: session.start), length = duration(max(1, Int(sleep.to.timeIntervalSince(sleep.from)) / 60))
+            return (t("켜져 있는데 \(length) 잠듦 (\(at))", "Slept \(length) while on (\(at))"), true)
+        }
+        if lines.isEmpty, session.end != .unseen { lines.append((t("켜져 있는 동안 잠들지 않음", "Did not sleep while on"), false)) }
+        if let slept = session.sleptAfter, case .off(let end, _, _) = session.end {
+            let at = time(slept, after: end)
+            lines.append((t("꺼진 뒤 \(at)에 잠듦", "Slept after turning off (\(at))"), false))
+        }
+        return lines
+    }
+
+    private static func time(_ date: Date, after earlier: Date) -> String {
+        time(date, withDay: !Calendar.current.isDate(date, inSameDayAs: earlier))
     }
 
     static func duration(_ minutes: Int) -> String {

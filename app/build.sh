@@ -51,7 +51,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 PLIST
 for ARCH in arm64 x86_64; do
   swiftc -O -swift-version 6 -default-isolation MainActor -target $ARCH-apple-macosx14.0 \
-    main.swift App.swift Panel.swift PanelView.swift StageCard.swift Text.swift Animal.swift Motion.swift -o "$OUT/$NAME-$ARCH"
+    main.swift App.swift Panel.swift PanelView.swift StageCard.swift History.swift Text.swift Animal.swift Motion.swift -o "$OUT/$NAME-$ARCH"
 done
 lipo -create "$OUT/$NAME"-{arm64,x86_64} -output "$APP/Contents/MacOS/$NAME"
 rm "$OUT/$NAME"-{arm64,x86_64}
