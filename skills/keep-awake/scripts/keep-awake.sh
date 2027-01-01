@@ -108,12 +108,15 @@ track_power() {
 
 # Claude Code는 세션마다 ~/.claude/sessions/<pid>.json에 busy, waiting, idle을 적는다.
 # 사용자의 답을 기다리는 waiting과 상태를 적지 않는 옛 버전은 작업 중으로 본다.
+# 백그라운드 명령만 도는 동안에는 idle이라고 적는다. Claude가 돌린 명령은 shell-snapshots를 읽으며 시작하므로
+# 그것으로 찾는다. 세션 내내 떠 있는 MCP 서버는 그렇지 않아서 작업으로 보지 않는다.
 claude_working() {
-  local file pid
+  local file pid running
+  running=" $(/bin/ps -axo ppid=,command= | awk '/\/shell-snapshots\//{printf "%s ", $1}')"
   for file in "$HOME"/.claude/sessions/*.json; do
     pid=$(basename "$file" .json)
     [[ "$pid" =~ ^[0-9]+$ && "$(/bin/ps -o comm= -p "$pid")" == *claude* ]] || continue
-    [ "$(/usr/bin/plutil -extract status raw -o - "$file" 2>/dev/null)" = idle ] || return 0
+    [ "$(/usr/bin/plutil -extract status raw -o - "$file" 2>/dev/null)" = idle ] && [[ "$running" != *" $pid "* ]] || return 0
   done
   return 1
 }

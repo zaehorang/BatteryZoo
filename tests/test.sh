@@ -41,7 +41,7 @@ cat > "$T/bin/sysctl" <<'M'
 [ "$2" = kern.sleeptime ] && n=1 || n=2
 echo "{ sec = $(cut -d' ' -f$n "$T/slept"), usec = 1 } Thu"
 M
-printf '#!/bin/bash\ncat "$T/procs/$4" 2>/dev/null\n' > "$T/bin/ps"
+printf '#!/bin/bash\n[ "$1" = -axo ] && exec cat "$T/children"\ncat "$T/procs/$4" 2>/dev/null\n' > "$T/bin/ps"
 printf '#!/bin/bash\ncat "$T/open" 2>/dev/null\n' > "$T/bin/lsof"
 chmod +x "$T/bin"/*
 sed -E "s#(/usr/bin|/usr/sbin|/bin)/(pmset|sudo|launchctl|osascript|ioreg|sleep|ps|lsof|sysctl)#$T/bin/\2#g" "$SRC" > "$S"
@@ -50,7 +50,7 @@ if sed "s#$T/bin/##g" "$S" | grep -qE '(/usr/s?bin|/bin)/(pmset|sudo|launchctl|o
 fails=0
 ok() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fails=$((fails + 1)); fi; }
 reset() {
-  rm -rf "$HOME"; mkdir "$HOME"; rm -rf "$T/loaded" "$T/log" "$T/admin" "$T/open" "$T/procs" "$T/refuse"; mkdir "$T/procs"; touch "$T/allowed"
+  rm -rf "$HOME"; mkdir "$HOME"; rm -rf "$T/loaded" "$T/log" "$T/admin" "$T/open" "$T/procs" "$T/refuse"; mkdir "$T/procs"; touch "$T/allowed"; : > "$T/children"
   echo 0 > "$T/flag"; echo AC > "$T/power"; echo 80 > "$T/charge"; echo No > "$T/lid"; echo "1 2" > "$T/slept"
 }
 run() { out=$(/bin/bash "$S" "$@" 2>&1); code=$?; }
@@ -143,6 +143,10 @@ reset; run on 2h 30 --until-done; claude 1 waiting; rest; tick
 ok "Claude가 답을 기다리면 켜 둔다" 'on_now && grep -q "^7200 30 " "$STATE/active"'
 rm "$T/procs/1"; rest; tick
 ok "Claude가 종료되면 남은 세션 파일은 무시한다" '! on_now'
+reset; run on --until-done; claude 12 idle; echo "   12 /bin/zsh -c source /x/.claude/shell-snapshots/snapshot-zsh-a.sh && make" > "$T/children"; rest; tick
+ok "Claude가 백그라운드로 돌리는 명령이 있으면 켜 둔다" on_now
+printf '   12 npm exec some-mcp\n  112 /bin/zsh -c source /x/.claude/shell-snapshots/snapshot-zsh-a.sh && make\n' > "$T/children"; rest; tick
+ok "MCP 서버나 다른 프로그램의 명령은 작업으로 보지 않는다" '! on_now'
 reset; run on --until-done; codex task_started; rest; tick
 ok "Codex가 작업 중이면 켜 둔다" on_now
 codex task_complete; rest; tick
