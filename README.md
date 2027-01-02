@@ -47,7 +47,7 @@ macOS 14 or later. Free and open source. [How to open it the first time](#instal
 
 **[Download BatteryZoo](https://github.com/zaehorang/BatteryZoo/releases/latest/download/BatteryZoo.zip)** (macOS 14 or later)
 
-> This is an early version. First-time setup on a new Mac and Intel Macs have not been tested yet. If something goes wrong, please open an [issue](https://github.com/zaehorang/BatteryZoo/issues).
+> This is an early version. Opening the app, setting it up, and turning it on and off were tested on clean virtual Macs with macOS 15 and 26, on Apple silicon and Intel. Not tested yet: closing the lid on an Intel MacBook, and macOS 14. If something goes wrong, please open an [issue](https://github.com/zaehorang/BatteryZoo/issues).
 
 1. Unzip the download, move `BatteryZoo.app` to your Applications folder, and open it.
 2. The app is not notarized by Apple, so macOS blocks it the first time. Close the warning, go to **System Settings > Privacy & Security**, and click **Open Anyway**. The button is there for about an hour after you try to open the app. ([Apple's guide](https://support.apple.com/guide/mac-help/mh40616/mac))

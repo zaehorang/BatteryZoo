@@ -47,7 +47,7 @@ macOS 14 이상에서 쓸 수 있습니다. 무료이고 코드를 공개합니�
 
 **[BatteryZoo 내려받기](https://github.com/zaehorang/BatteryZoo/releases/latest/download/BatteryZoo.zip)** (macOS 14 이상)
 
-> 초기 버전입니다. 새 맥에서 처음 설정하는 과정과 Intel 맥은 아직 시험하지 못했습니다. 문제가 있으면 [Issues](https://github.com/zaehorang/BatteryZoo/issues)에 알려 주세요.
+> 초기 버전입니다. 앱을 열고 처음 설정하고 켜고 끄는 것은 macOS 15와 26의 깨끗한 가상 맥(Apple 칩, Intel)에서 시험했습니다. Intel 맥북을 덮는 것과 macOS 14는 아직 시험하지 못했습니다. 문제가 있으면 [Issues](https://github.com/zaehorang/BatteryZoo/issues)에 알려 주세요.
 
 1. 내려받은 zip을 풀고, `BatteryZoo.app`을 응용 프로그램 폴더로 옮긴 뒤 엽니다.
 2. Apple의 확인(공증)을 받지 않은 앱이라 처음에는 macOS가 막습니다. 경고를 닫고 **시스템 설정 > 개인정보 보호 및 보안**에서 **그래도 열기**를 누릅니다. 이 단추는 앱을 열어 본 뒤 약 1시간 동안 보입니다. ([Apple 안내](https://support.apple.com/ko-kr/guide/mac-help/mh40616/mac))
