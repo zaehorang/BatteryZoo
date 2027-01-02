@@ -1,6 +1,7 @@
 // 가짜 keep-awake.sh를 넣은 앱을 실제로 띄워 패널과 움직임을 시험한다. app-test.sh가 실행한다.
 import AppKit
 
+_ = NSApplication.shared    // main.swift와 같은 순서
 let app = App()
 NSApplication.shared.delegate = app
 NSApplication.shared.setActivationPolicy(.accessory)
