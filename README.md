@@ -1,25 +1,46 @@
-![BatteryZoo: Lid down. Eyes open.](images/thumbnail-en.png)
+<div align="center">
+
+<img src="images/icon.png" width="128" alt="">
 
 # BatteryZoo
 
-**English** · [한국어](README.ko.md) · [Website](https://zaehorang.github.io/BatteryZoo/)
+**Lid down. Eyes open.**
 
-A menu bar app that keeps your Mac awake with the lid closed.
+A menu bar app that keeps your Mac awake with the lid closed.<br>Use it when you leave a long build or a coding agent running and want to close the lid.
 
-It also comes with a skill, so you can turn it on and off by asking your coding agent. Use it when you leave a long build or a coding agent running and want to close the lid.
+**[Download for Mac](https://github.com/zaehorang/BatteryZoo/releases/latest/download/BatteryZoo.zip)**
+<!-- App Store link goes here -->
 
-![Eleven animals wake up with flames in their eyes, doze off as energy runs low, then yawn and fall asleep](app/animals.gif)
+**English** · [한국어](README.ko.md) · [Website](https://zaehorang.github.io/BatteryZoo/) · [Support](https://zaehorang.github.io/BatteryZoo/support.html#en)
+
+<img src="images/lid-en.jpg" alt="Stay awake with the lid closed: the menu with Keep awake switched on">
+
+</div>
+
+macOS 14 or later. Free and open source. [How to open it the first time](#install-the-app)
+
+## What it does
+
+| ![Turns off when the work is done: the menu after it turned itself off](images/done-en.jpg) | ![See when it was on: the History screen with reasons and times](images/history-en.jpg) |
+|---|---|
+
+- While plugged in, it stays on until you turn it off. The exception is **Turn off when work is done**, which turns it off after work ends even while plugged in.
+- After you unplug, it turns itself off after 4 hours, or sooner if the battery reaches 20%.
+- Switch on **Turn off when work is done** and it turns off once Claude Code and Codex on this Mac have both been idle for 3 minutes. Commands that Claude Code runs in the background count as work, including a dev server left running. If the lid is closed, the Mac then goes to sleep. It does not change the settings of either tool.
+- **History** shows when it was on, why it turned off (work was done, the battery or time limit was reached, or you turned it off), and when your Mac slept. If the reason is unknown, it says so.
+- If you quit the app while it is on, it asks whether to turn it off first. If you choose **Quit and Leave On**, your Mac keeps staying awake without the app. Logging out or shutting down does not ask.
+
+> **Do not put your Mac in a bag while this is on.** It keeps running with the lid closed and can get hot, and nothing turns it off based on temperature.
+
+## The animals
+
+<img src="images/animals-en.jpg" alt="Pick your animal: the menu with a rabbit, an owl and a frog">
 
 - When it is on, your animal's eyes light up with flames. When you turn it off, it yawns and falls asleep. Pick from 11 animals, each with its own way of waking up.
 - As the battery or the battery time limit runs down, the flames shrink and the animal starts to nod off.
 - It normally moves only about once a minute. You can turn this off with **Animate** in Settings, and it stays still when Reduce Motion is on in macOS.
-- While plugged in, it stays on until you turn it off. The exception is **Turn off when work is done**, which turns it off after work ends even while plugged in.
-- After you unplug, it turns itself off after 4 hours, or sooner if the battery reaches 20%.
-- Switch on **Turn off when work is done** and it turns off once Claude Code and Codex on this Mac have both been idle for 3 minutes. Commands that Claude Code runs in the background count as work, including a dev server left running. If the lid is closed, the Mac then goes to sleep. It does not change the settings of either tool.
-- After it turns off, the menu shows when and why: work was done, the battery or time limit was reached, or you turned it off. If the reason is unknown, it shows nothing.
-- If you quit the app while it is on, it asks whether to turn it off first. If you choose **Quit and Leave On**, your Mac keeps staying awake without the app. Logging out or shutting down does not ask.
 
-> **Do not put your Mac in a bag while this is on.** It keeps running with the lid closed and can get hot, and nothing turns it off based on temperature.
+![Eleven animals wake up with flames in their eyes, doze off as energy runs low, then yawn and fall asleep](app/animals.gif)
 
 ## Install the app
 
@@ -37,7 +58,7 @@ If you would rather not trust the download, read the code and build it yourself 
 
 ## Install the skill
 
-Works with agents that read `SKILL.md`, such as Claude Code and Codex. Say things like "turn on" or "keep my Mac awake". It works without the app, and shares its state with the app if you use both.
+A skill is included too, so you can turn it on and off by asking your coding agent. It works with agents that read `SKILL.md`, such as Claude Code and Codex. Say things like "turn on" or "keep my Mac awake". It works without the app, and shares its state with the app if you use both.
 
 ```bash
 npx skills add zaehorang/BatteryZoo
@@ -50,7 +71,7 @@ npx skills add zaehorang/BatteryZoo
 | `pmset disablesleep` | 1 when on, 0 when off. The macOS setting that prevents sleep |
 | `/etc/sudoers.d/keep-awake` | Allows only the two commands that switch this setting to run without a password |
 | `~/Library/LaunchAgents/local.keep-awake.plist` | Checks every 30 seconds, while on, whether it is time to turn off |
-| `~/.local/state/keep-awake/` | When it was turned on, and the script that turns it off |
+| `~/.local/state/keep-awake/` | When it was on and off, and the script that turns it off |
 
 The app never sees or stores your administrator password, and it does not use the network.
 
@@ -76,7 +97,7 @@ You need Xcode.
 tests/test.sh         # test the script with fake system commands
 tests/app-test.sh     # test the app's panel and motion with a fake script
 app/build.sh          # build/BatteryZoo.app
-app/build.sh images   # redraw the icon and the image above
+app/build.sh images   # rebuild the icon and redraw the animation above
 ```
 
 Visible text lives in `app/Text.swift`, and animal names in `app/Animal.swift`, with all four languages side by side.
