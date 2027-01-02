@@ -17,7 +17,7 @@ enum Text {
     static let ruleWaiting = t("아직 작업이 없습니다. 작업이 시작됐다가 끝나면 꺼집니다", "No work yet. Turns off after work starts and ends",
                                "まだ作業がありません。作業が始まり、終わるとオフになります", "目前没有任务。任务开始并完成后会关闭")
     static let heat = t("뜨거워질 수 있으니 가방에 넣기 전에 꺼 주세요", "Can get hot. Turn off before putting it in a bag",
-                        "熱くなることがあるので、バッグに入れる前にオフにしてください", "可能会发热，放进包里之前请先关闭")
+                        "熱くなるので、バッグに入れる前にオフにしてください", "可能会发热，放进包里之前请先关闭")
     static let ruleOff = t("맥을 덮으면 바로 잠듭니다", "Your Mac sleeps when you close it", "Macを閉じるとすぐにスリープします", "合上 Mac 后会立即睡眠")
     static let animal = t("동물", "Animal", "動物", "动物")
     static let untilDone = t("작업이 끝나면 끄기", "Turn off when work is done", "作業が終わったらオフ", "任务完成后关闭")

@@ -26,11 +26,12 @@ macOS 14 or later. Free and open source. [How to open it the first time](#instal
 
 - While plugged in, it stays on until you turn it off. The exception is **Turn off when work is done**, which turns it off after work ends even while plugged in.
 - After you unplug, it turns itself off after 4 hours, or sooner if the battery reaches 20%.
+- If macOS reports that your Mac is hot, it turns off and lets the Mac sleep. With the lid open, it waits until the heat is critical. It checks every 30 seconds, even if the app has quit.
 - Switch on **Turn off when work is done** and it turns off once Claude Code and Codex on this Mac have both been idle for 3 minutes. Commands that Claude Code runs in the background count as work, including a dev server left running. If the lid is closed, the Mac then goes to sleep. It does not change the settings of either tool.
-- **History** shows when it was on, why it turned off (work was done, the battery or time limit was reached, or you turned it off), and when your Mac slept. If the reason is unknown, it says so.
+- **History** shows when it was on, why it turned off (work was done, the battery or time limit was reached, your Mac got hot, or you turned it off), and when your Mac slept. If the reason is unknown, it says so.
 - If you quit the app while it is on, it asks whether to turn it off first. If you choose **Quit and Leave On**, your Mac keeps staying awake without the app. Logging out or shutting down does not ask.
 
-> **Do not put your Mac in a bag while this is on.** It keeps running with the lid closed and can get hot, and nothing turns it off based on temperature.
+> **Do not put your Mac in a bag while this is on.** It keeps running with the lid closed and can get hot. It turns off if it gets hot, but only after it is already hot.
 
 ## The animals
 
@@ -91,7 +92,7 @@ If something goes wrong, run `sudo pmset -a disablesleep 0` in Terminal to resto
 
 ## Development
 
-You need Xcode.
+You need Xcode 26 or later.
 
 ```bash
 tests/test.sh         # test the script with fake system commands
