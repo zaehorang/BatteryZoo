@@ -200,7 +200,7 @@ struct PanelView: View {
 
     private func toggle(_ title: String, detail: String? = nil, bold: Bool = false, _ colors: Colors,
                         isOn: Bool, set: @escaping @MainActor @Sendable (Bool) -> Void) -> some View {
-        Toggle(isOn: Binding(get: { isOn }, set: set)) {
+        Toggle(isOn: Binding(get: { isOn }, set: { set($0) })) {
             VStack(alignment: .leading, spacing: 0) {
                 label(title, size: 13, line: wideLetters ? 19 : 17, weight: bold ? .semibold : .regular)
                 if let detail { label(detail, size: 11, line: wideLetters ? 16 : 14).foregroundStyle(colors.small) }
