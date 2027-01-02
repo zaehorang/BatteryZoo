@@ -1,12 +1,12 @@
 #!/bin/bash
 # build/의 앱과 내려받기용 zip을 만든다.
 # 사용법: build.sh           배포할 앱(인증서가 필요 없는 임시 서명)
-#         build.sh release   Developer ID 인증서와 notarytool 인증 정보가 있을 때만: 서명과 Apple 공증
+#         build.sh release   Xcode에 개발자 계정으로 로그인했을 때만: 서명과 Apple 공증
 #         build.sh images    AppIcon.png로 아이콘을 만들고 README 그림을 다시 그린다
 set -euo pipefail
 NAME=BatteryZoo    # 앱 이름. 바꾸면 README와 Text.swift도 고친다.
 VERSION=0.1.1
-NOTARY_PROFILE=keep-awake    # xcrun notarytool store-credentials로 저장한 이름
+TEAM=LYC8XX4ZNC    # 공증에 쓰는 Apple 개발자 팀
 cd "$(dirname "$0")"
 OUT="$(cd .. && pwd)/build"
 APP="$OUT/$NAME.app"
@@ -25,12 +25,6 @@ if [ "$MODE" = images ]; then
   iconutil -c icns "$T/icon.iconset" -o AppIcon.icns
   cp "$T/animals.gif" animals.gif
   exit
-fi
-
-SIGN=-
-if [ "$MODE" = release ]; then
-  SIGN=$(security find-identity -v -p codesigning | awk '/Developer ID Application/{print $2; exit}')
-  [ -n "$SIGN" ] || { echo "Developer ID Application 인증서가 없습니다." >&2; exit 1; }
 fi
 
 rm -rf "$APP"
@@ -61,14 +55,29 @@ lipo -create "$OUT/$NAME"-{arm64,x86_64} -output "$APP/Contents/MacOS/$NAME"
 rm "$OUT/$NAME"-{arm64,x86_64}
 
 ZIP="$OUT/$NAME.zip"    # 최신 버전 내려받기 주소가 바뀌지 않게 이름에 버전을 넣지 않는다.
-if [ "$MODE" = release ]; then
-  codesign --force --options runtime --timestamp --sign "$SIGN" "$APP"
-  ditto -c -k --norsrc --noextattr --keepParent "$APP" "$ZIP"
-  xcrun notarytool submit "$ZIP" --keychain-profile "$NOTARY_PROFILE" --wait
-  xcrun stapler staple "$APP"
+codesign --force --options runtime --sign - "$APP"
+if [ "$MODE" = release ]; then    # 인증서와 암호 없이 Xcode에 로그인한 계정으로 서명하고 공증한다.
+  T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+  ARCHIVE="$T/$NAME.xcarchive"
+  mkdir -p "$ARCHIVE/Products/Applications"
+  ditto "$APP" "$ARCHIVE/Products/Applications/$NAME.app"
+  plutil -create xml1 "$ARCHIVE/Info.plist"
+  plutil -insert ArchiveVersion -integer 2 "$ARCHIVE/Info.plist"
+  plutil -insert Name -string "$NAME" "$ARCHIVE/Info.plist"
+  plutil -insert SchemeName -string "$NAME" "$ARCHIVE/Info.plist"
+  plutil -insert CreationDate -date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$ARCHIVE/Info.plist"
+  plutil -insert ApplicationProperties -json "{\"ApplicationPath\":\"Applications/$NAME.app\",\"Architectures\":[\"arm64\",\"x86_64\"],\"CFBundleIdentifier\":\"io.github.zaehorang.BatteryZoo\",\"CFBundleShortVersionString\":\"$VERSION\",\"CFBundleVersion\":\"$VERSION\",\"SigningIdentity\":\"\",\"Team\":\"$TEAM\"}" "$ARCHIVE/Info.plist"
+  echo "{\"method\":\"developer-id\",\"destination\":\"upload\",\"signingStyle\":\"automatic\",\"teamID\":\"$TEAM\"}" | plutil -convert xml1 -o "$T/options.plist" -
+  xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportPath "$T/upload" -exportOptionsPlist "$T/options.plist" -allowProvisioningUpdates
+  TRIES=0    # Apple의 확인은 보통 몇 분 걸린다.
+  until xcodebuild -exportNotarizedApp -archivePath "$ARCHIVE" -exportPath "$T/notarized"; do
+    TRIES=$((TRIES + 1)); [ $TRIES -lt 40 ] || { echo "공증이 끝나지 않았습니다." >&2; exit 1; }
+    sleep 30
+  done
+  rm -rf "$APP"
+  ditto "$T/notarized/$NAME.app" "$APP"
+  xcrun stapler validate "$APP"
   spctl --assess --type execute -v "$APP"
-else
-  codesign --force --sign "$SIGN" "$APP"
 fi
 rm -f "$ZIP"
 ditto -c -k --norsrc --noextattr --keepParent "$APP" "$ZIP"

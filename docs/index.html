@@ -14,12 +14,21 @@
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
 <script>
-// 한국어와 영어를 함께 담고 html의 lang으로 하나만 보여 준다. #ko, #en으로 언어를 정해 보낼 수 있다.
+// 네 언어를 함께 담고 html의 lang으로 하나만 보여 준다. #ko, #en, #ja, #zh로 언어를 정해 보낼 수 있다.
+const pick = code => ['ko', 'en', 'ja', 'zh-Hans'].find(l => code && l.slice(0, 2) === code.slice(0, 2).toLowerCase());
+// 일본어와 중국어 글꼴은 커서 그 언어를 볼 때만 받는다.
+function font(lang) {
+  const family = { ja: 'Mochiy+Pop+One&family=IBM+Plex+Sans+JP:wght@400;600;700', 'zh-Hans': 'Noto+Sans+SC:wght@400;600;700;900' }[lang];
+  if (!family || document.getElementById('font-' + lang)) return;
+  const link = Object.assign(document.createElement('link'), { id: 'font-' + lang, rel: 'stylesheet', href: `https://fonts.googleapis.com/css2?family=${family}&display=swap` });
+  document.head.append(link);
+}
 {
   let saved = null;
   try { saved = localStorage.getItem('lang'); } catch {}
-  const asked = location.hash.slice(1);
-  document.documentElement.lang = ['ko', 'en'].includes(asked) ? asked : saved || (navigator.language.startsWith('ko') ? 'ko' : 'en');
+  const lang = [location.hash.slice(1), saved, ...navigator.languages].map(pick).find(Boolean) || 'en';
+  document.documentElement.lang = lang;
+  font(lang);
 }
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -33,7 +42,10 @@ body[data-on=false]{--ink:var(--light);--page:#101a2b;--soft:#1a273d;--edge:#344
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth;scroll-padding-top:52px;-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--page);color:var(--ink);font:17px/1.6 'IBM Plex Sans KR','Apple SD Gothic Neo',sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:break-word}
-:root[lang=ko] body [lang=en],:root[lang=en] body [lang=ko]{display:none}
+:root[lang=ko] body [lang]:not([lang=ko]),:root[lang=en] body [lang]:not([lang=en]),:root[lang=ja] body [lang]:not([lang=ja]),:root[lang=zh-Hans] body [lang]:not([lang=zh-Hans]){display:none}
+/* 일본어와 중국어는 낱말 사이를 띄지 않아 글자 단위로 줄을 바꾼다. */
+:root[lang=ja] body{font-family:'IBM Plex Sans JP','Hiragino Sans',sans-serif;word-break:normal;word-break:auto-phrase;line-break:strict}
+:root[lang=zh-Hans] body{font-family:'Noto Sans SC','PingFang SC',sans-serif;word-break:normal;line-break:strict}
 section,header,footer,nav{padding-inline:max(16px,5vw)}
 section,header,nav,footer,.cage{transition:background-color .5s,color .5s}
 .in{max-width:1120px;margin:auto}
@@ -41,6 +53,15 @@ h1,h2,h3{font-family:'Bagel Fat One','Apple SD Gothic Neo',sans-serif;font-weigh
 /* 한국어 제목은 획이 덜 뭉치는 Jua로 쓴다. */
 :root[lang=ko] :is(h1,h2,h3,.cage strong){font-family:Jua,'Apple SD Gothic Neo',sans-serif}
 h1{font-size:clamp(42px,7.4vw,84px);line-height:1.02}
+:root[lang=ja] :is(h1,h2,h3,.cage strong){font-family:'Mochiy Pop One','Hiragino Maru Gothic ProN',sans-serif;line-height:1.25}
+:root[lang=zh-Hans] :is(h1,h2,h3,.cage strong){font-family:'Noto Sans SC','PingFang SC',sans-serif;font-weight:900;line-height:1.2}
+:root[lang=zh-Hans] h1{font-size:clamp(38px,6.6vw,74px)}
+:root[lang=zh-Hans] h2{font-size:clamp(28px,4vw,44px)}
+:root[lang=zh-Hans] h3{font-size:20px}
+:root:is([lang=ja],[lang=zh-Hans]) :is(.facts li,.skill p,.how p,.bag p,.early,details>div){text-wrap:pretty}
+:root[lang=ja] h1{font-size:clamp(34px,6.4vw,72px)}
+:root[lang=ja] h2{font-size:clamp(26px,3.8vw,42px)}
+:root[lang=ja] h3{font-size:20px}
 :root[lang=ko] h1{-webkit-text-stroke:.025em}
 h2{font-size:clamp(32px,4.8vw,52px)}
 h3{font-size:24px}
@@ -61,7 +82,7 @@ nav .name{font-weight:700;font-size:16px}
 nav .gap{margin-left:auto}
 #mini{width:28px;height:28px}
 #lang{display:flex;gap:2px;padding:4px;border-radius:24px;background:var(--soft)}
-#lang button{min-height:40px;padding:0 14px;border-radius:20px;font-weight:600;white-space:nowrap}
+#lang button{flex:none;min-height:40px;padding:0 14px;border-radius:20px;font-weight:600;white-space:nowrap}
 #lang [aria-pressed=true]{background:var(--ink);color:var(--page)}
 
 /* 첫 화면 */
@@ -76,7 +97,7 @@ header .lead{margin-inline:auto;font-weight:600}
 .sw::after{content:"";position:absolute;width:24px;height:24px;border-radius:50%;background:#fff;left:3px;top:3px;transition:transform .2s}
 [aria-checked=true] .sw,.sw.on{background:var(--orange)}
 [aria-checked=true] .sw::after,.sw.on::after{transform:translateX(22px)}
-.fine{font-size:15px;margin-top:16px}
+.fine{font-size:15px;margin-top:16px;text-wrap:balance}
 .ln{display:block}
 .nb{white-space:nowrap}
 .sun,.moon{position:absolute;left:clamp(-22px,7vw,130px);top:clamp(6px,5vw,64px);width:clamp(84px,14vw,180px)}
@@ -182,7 +203,7 @@ summary::-webkit-details-marker{display:none}
 summary::after{content:"+";position:absolute;right:6px;top:50%;translate:0 -50%;font-size:28px;font-weight:400}
 details[open] summary::after{content:"–"}
 details>div{padding:0 0 22px;max-width:44em}
-details code{font:.88em ui-monospace,Menlo,monospace;background:var(--page);padding:1px 3px;border-radius:5px;overflow-wrap:anywhere;word-break:normal}
+details code{white-space:nowrap;font:.88em ui-monospace,Menlo,monospace;background:var(--page);padding:1px 3px;border-radius:5px;overflow-wrap:anywhere;word-break:normal}
 details ul{margin:10px 0;padding-left:1.2em}
 .faq{margin-top:32px}
 
@@ -196,8 +217,8 @@ footer .in{display:flex;flex-wrap:wrap;gap:4px 24px;align-items:center;font-size
 footer a,footer button{min-height:44px;display:inline-flex;align-items:center;text-decoration:underline}
 footer .gap{margin-left:auto}
 
+@media(max-width:1080px){nav .wide{display:none}}
 @media(max-width:900px){
-  nav .wide{display:none}
   .zoo{grid-template-columns:repeat(3,minmax(0,1fr))}
   .two{grid-template-columns:minmax(0,1fr)}
   .how,.steps{grid-template-columns:minmax(0,1fr)}
@@ -208,7 +229,10 @@ footer .gap{margin-left:auto}
 }
 @media(max-width:600px){
   body{font-size:16px}
-  nav .in{gap:14px}
+  nav .in{gap:10px;justify-content:space-between}
+  #mini{display:none}
+  #lang{gap:0;padding:3px}
+  #lang button{padding:0 9px;font-size:13px}
   .zoo{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .cage{padding:8px 10px 14px;border-radius:20px}
   .sun,.moon{top:4px;left:-14px}.moon{left:10px;top:14px}
@@ -229,13 +253,13 @@ footer .gap{margin-left:auto}
 
 <nav><div class="in">
   <a class="name" href="#top">BatteryZoo</a>
-  <a class="wide" href="#zoo"><span lang="ko">동물들</span><span lang="en">Animals</span></a>
-  <a class="wide" href="#off"><span lang="ko">꺼지는 조건</span><span lang="en">When it turns off</span></a>
-  <a class="wide" href="#install"><span lang="ko">설치</span><span lang="en">Install</span></a>
-  <a class="wide" href="#faq"><span lang="ko">궁금한 점</span><span lang="en">Questions</span></a>
+  <a class="wide" href="#zoo"><span lang="ko">동물들</span><span lang="en">Animals</span><span lang="ja">動物たち</span><span lang="zh-Hans">动物们</span></a>
+  <a class="wide" href="#off"><span lang="ko">꺼지는 조건</span><span lang="en">When it turns off</span><span lang="ja">オフになる条件</span><span lang="zh-Hans">何时关闭</span></a>
+  <a class="wide" href="#install"><span lang="ko">설치</span><span lang="en">Install</span><span lang="ja">インストール</span><span lang="zh-Hans">安装</span></a>
+  <a class="wide" href="#faq"><span lang="ko">궁금한 점</span><span lang="en">Questions</span><span lang="ja">よくある質問</span><span lang="zh-Hans">常见问题</span></a>
   <canvas id="mini" class="gap" aria-hidden="true"></canvas>
   <a class="wide" href="https://github.com/zaehorang/BatteryZoo">GitHub</a>
-  <div id="lang" role="group" aria-label="언어 Language"><button data-lang="ko">한국어</button><button data-lang="en">English</button></div>
+  <div id="lang" role="group" aria-label="Language"><button data-lang="ko">한국어</button><button data-lang="en">English</button><button data-lang="ja">日本語</button><button data-lang="zh-Hans">中文</button></div>
 </div></nav>
 
 <header id="top">
@@ -244,13 +268,13 @@ footer .gap{margin-left:auto}
   <canvas class="sun" aria-hidden="true"></canvas>
   <svg class="moon" viewBox="0 0 36 36" aria-hidden="true"><path fill="#ffe9a8" d="M24.300 1.150A18 18 0 1 0 35.700 20.900 15.120 15.120 0 0 1 24.300 1.150Z"/></svg>
   <div class="in">
-    <h1><span lang="ko">덮어도 안 자쥬~<br>배터리쥬!</span><span lang="en">Lid down.<br>Eyes open.</span></h1>
-    <p class="lead"><span lang="ko">맥을 덮어도 잠들지 않게 해 주는 메뉴 막대 앱</span><span lang="en">A menu bar app that keeps your Mac awake with the lid closed</span></p>
+    <h1><span lang="ko">덮어도 안 자쥬~<br>배터리쥬!</span><span lang="en">Lid down.<br>Eyes open.</span><span lang="ja">フタは閉じても、<br>目はパッチリ。</span><span lang="zh-Hans">合盖不睡，<br>精神百倍！</span></h1>
+    <p class="lead"><span lang="ko">맥을 덮어도 잠들지 않게 해 주는 메뉴 막대 앱</span><span lang="en">A menu bar app that keeps your Mac awake with the lid closed</span><span lang="ja">Macを閉じてもスリープさせないメニューバーアプリ</span><span lang="zh-Hans">合上 Mac 也不会睡眠的菜单栏 App</span></p>
     <div class="do">
-      <a class="get" href="https://github.com/zaehorang/BatteryZoo/releases/latest/download/BatteryZoo.zip"><span lang="ko">맥용 앱 무료 내려받기</span><span lang="en">Download free for Mac</span></a>
-      <button class="power" id="power" role="switch" aria-checked="true"><span><span lang="ko">잠자기 방지 체험</span><span lang="en">Keep awake demo</span></span><span class="sw"></span></button>
+      <a class="get" href="https://github.com/zaehorang/BatteryZoo/releases/latest/download/BatteryZoo.zip"><span lang="ko">맥용 앱 무료 내려받기</span><span lang="en">Download free for Mac</span><span lang="ja">Mac版を無料ダウンロード</span><span lang="zh-Hans">免费下载 Mac 版</span></a>
+      <button class="power" id="power" role="switch" aria-checked="true"><span><span lang="ko">잠자기 방지 체험</span><span lang="en">Keep awake demo</span><span lang="ja">スリープ防止を体験</span><span lang="zh-Hans">体验防止睡眠</span></span><span class="sw"></span></button>
     </div>
-    <p class="fine"><span lang="ko">macOS 14 이상 · 스위치로 동물들을 재우고 깨워 보세요.</span><span lang="en">macOS 14 or later. Flip the switch to put the animals to bed or wake them up.</span></p>
+    <p class="fine"><span lang="ko">macOS 14 이상 · 스위치로 동물들을 재우고 깨워 보세요.</span><span lang="en">macOS 14 or later. Flip the switch to put the animals to bed or wake them up.</span><span lang="ja">macOS 14以降 · スイッチで動物たちを寝かせたり起こしたりできます。</span><span lang="zh-Hans">macOS 14 或更高版本 · 拨动开关，哄动物们睡觉或叫醒它们。</span></p>
     <div class="crew" id="crew"></div>
     <div class="mac" aria-hidden="true"><i></i><b></b></div>
   </div>
@@ -258,21 +282,22 @@ footer .gap{margin-left:auto}
 
 <main>
 <section id="zoo"><div class="in">
-  <h2><span lang="ko">자는 동물 깨우기</span><span lang="en">Go on, wake one up</span></h2>
-  <p class="lead"><span lang="ko"><span class="ln">11마리가 저마다 다르게 깨어납니다.</span> <span class="ln">앱을 설치하면 마음에&nbsp;드는 한&nbsp;마리를 메뉴 막대에 둘&nbsp;수&nbsp;있습니다.</span></span><span lang="en">All 11 wake up in their own way. Install the app and keep your favorite in the menu bar.</span></p>
+  <h2><span lang="ko">자는 동물 깨우기</span><span lang="en">Go on, wake one up</span><span lang="ja">眠っている動物を起こす</span><span lang="zh-Hans">叫醒睡着的动物</span></h2>
+  <p class="lead"><span lang="ko"><span class="ln">11마리가 저마다 다르게 깨어납니다.</span> <span class="ln">앱을 설치하면 마음에&nbsp;드는 한&nbsp;마리를 메뉴 막대에 둘&nbsp;수&nbsp;있습니다.</span></span><span lang="en">All 11 wake up in their own way. Install the app and keep your favorite in the menu bar.</span><span lang="ja"><span class="ln">11匹それぞれ、起き方が違います。</span><span class="ln">アプリを入れれば、お気に入りの1匹をメニューバーに置けます。</span></span><span lang="zh-Hans"><span class="ln">11 只动物，醒来的样子各不相同。</span><span class="ln">安装 App 后，可以把<span class="nb">最喜欢的一只</span>放在菜单栏里。</span></span></p>
   <div class="zoo" id="cages"></div>
 </div></section>
 
 <section id="off" class="soft"><div class="in two">
   <div>
-    <h2><span lang="ko">배터리가 줄면<br>꾸벅꾸벅</span><span lang="en">Low on power,<br>it nods off</span></h2>
+    <h2><span lang="ko">배터리가 줄면<br>꾸벅꾸벅</span><span lang="en">Low on power,<br>it nods off</span><span lang="ja">電池が減ると<br>うとうと</span><span lang="zh-Hans">电量变低，<br>就打瞌睡</span></h2>
     <ul class="facts">
-      <li><strong><span lang="ko">충전 중에는 직접 끌 때까지 켜져 있습니다</span><span lang="en">Plugged in, it stays on until you turn it off</span></strong><span><span lang="ko"><b>작업이 끝나면 끄기</b>를 켜 두면 충전 중에도 작업이 끝난 뒤 꺼집니다.</span><span lang="en">With <b>Turn off when work is done</b> on, it turns off after the work ends, even while plugged in.</span></span></li>
-      <li><strong><span lang="ko">충전기를 빼면 4시간 뒤에 꺼집니다</span><span lang="en">Unplugged, it turns off after 4 hours</span></strong><span><span lang="ko">그 전에 배터리가 20% 이하가 되면 바로 꺼집니다.</span><span lang="en">Sooner if the battery drops to 20%.</span></span></li>
+      <li><strong><span lang="ko">충전 중에는 직접 끌 때까지 켜져 있습니다</span><span lang="en">Plugged in, it stays on until you turn it off</span><span lang="ja">充電中は手動でオフにするまで<span class="nb">オンのままです</span></span><span lang="zh-Hans">充电时会保持开启，直到手动关闭</span></strong><span><span lang="ko"><b>작업이 끝나면 끄기</b>를 켜 두면 충전 중에도 작업이 끝난 뒤 꺼집니다.</span><span lang="en">With <b>Turn off when work is done</b> on, it turns off after the work ends, even while plugged in.</span><span lang="ja"><b>作業が終わったらオフ</b>を使うと、充電中でも作業が終わった後にオフになります。</span><span lang="zh-Hans">启用<b>任务完成后关闭</b>后，即使正在充电，也会在任务完成后关闭。</span></span></li>
+      <li><strong><span lang="ko">충전기를 빼면 4시간 뒤에 꺼집니다</span><span lang="en">Unplugged, it turns off after 4 hours</span><span lang="ja">電源を外すと4時間後にオフになります</span><span lang="zh-Hans">拔掉电源后，4 小时后关闭</span></strong><span><span lang="ko">그 전에 배터리가 20% 이하가 되면 바로 꺼집니다.</span><span lang="en">Sooner if the battery drops to 20%.</span><span lang="ja">その前にバッテリーが20%以下になると、すぐにオフになります。</span><span lang="zh-Hans">如果在此之前电量降至 20% 及以下，会立即关闭。</span></span></li>
+      <li><strong><span lang="ko">맥이 뜨거워지면 저절로 꺼집니다</span><span lang="en">If your Mac gets hot, it turns itself off</span><span lang="ja">Macが熱くなると自動でオフになります</span><span lang="zh-Hans">Mac 过热时会自动关闭</span></strong><span><span lang="ko">덮개를 열어 두었을 때는 아주 뜨거울 때만 꺼집니다.</span><span lang="en">With the lid open, only when it gets very hot.</span><span lang="ja">開いているときは、とても熱くなった場合だけオフになります。</span><span lang="zh-Hans">打开盖子使用时，只有非常热才会关闭。</span></span></li>
     </ul>
     <div class="try">
-      <div class="plug" id="plug"><button data-p="true"><span lang="ko">충전 중</span><span lang="en">Plugged in</span></button><button data-p="false"><span lang="ko">배터리</span><span lang="en">On battery</span></button></div>
-      <div class="left" id="leftBox"><label for="left"><span lang="ko">남은 시간</span><span lang="en">Time left</span></label><output id="leftOut" for="left"></output><input id="left" type="range" min="0" max="240" step="5" value="45"></div>
+      <div class="plug" id="plug"><button data-p="true"><span lang="ko">충전 중</span><span lang="en">Plugged in</span><span lang="ja">充電中</span><span lang="zh-Hans">充电中</span></button><button data-p="false"><span lang="ko">배터리</span><span lang="en">On battery</span><span lang="ja">バッテリー</span><span lang="zh-Hans">使用电池</span></button></div>
+      <div class="left" id="leftBox"><label for="left"><span lang="ko">남은 시간</span><span lang="en">Time left</span><span lang="ja">残り時間</span><span lang="zh-Hans">剩余时间</span></label><output id="leftOut" for="left"></output><input id="left" type="range" min="0" max="240" step="5" value="45"></div>
     </div>
   </div>
   <div class="panel" id="panel">
@@ -281,63 +306,63 @@ footer .gap{margin-left:auto}
       <svg class="moon" viewBox="0 0 36 36" aria-hidden="true"><path fill="#ffe9a8" d="M24.300 1.150A18 18 0 1 0 35.700 20.900 15.120 15.120 0 0 1 24.300 1.150Z"/></svg>
       <canvas id="big" aria-hidden="true"></canvas>
       <div class="mac" aria-hidden="true"><i></i><b></b></div>
-      <button class="row" id="power2" role="switch" aria-checked="true"><span><strong><span lang="ko">잠자기 방지</span><span lang="en">Keep awake</span></strong><span id="sub"></span></span><span class="sw"></span></button>
+      <button class="row" id="power2" role="switch" aria-checked="true"><span><strong><span lang="ko">잠자기 방지</span><span lang="en">Keep awake</span><span lang="ja">スリープ防止</span><span lang="zh-Hans">防止睡眠</span></strong><span id="sub"></span></span><span class="sw"></span></button>
     </div>
     <p class="note" id="note"></p>
-    <div class="card"><div class="row"><span><strong><span lang="ko">작업이 끝나면 끄기</span><span lang="en">Turn off when work is done</span></strong><small><span lang="ko">Claude Code와 Codex가 모두 3분 쉴 때</span><span lang="en">When Claude Code and Codex are both idle for 3 minutes</span></small></span></div></div>
-    <div class="card"><div class="row"><strong><span lang="ko">동물</span><span lang="en">Animal</span></strong><small id="whoName"></small></div><div class="pick" id="pick"></div></div>
+    <div class="card"><div class="row"><span><strong><span lang="ko">작업이 끝나면 끄기</span><span lang="en">Turn off when work is done</span><span lang="ja">作業が終わったらオフ</span><span lang="zh-Hans">任务完成后关闭</span></strong><small><span lang="ko">Claude Code와 Codex가 모두 3분 쉴 때</span><span lang="en">When Claude Code and Codex are both idle for 3 minutes</span><span lang="ja">Claude CodeとCodexが3分間アイドルなら</span><span lang="zh-Hans">Claude Code 和 Codex 均空闲 3 分钟时</span></small></span></div></div>
+    <div class="card"><div class="row"><strong><span lang="ko">동물</span><span lang="en">Animal</span><span lang="ja">動物</span><span lang="zh-Hans">动物</span></strong><small id="whoName"></small></div><div class="pick" id="pick"></div></div>
   </div>
 </div></section>
 
 <section id="done"><div class="in">
-  <h2><span lang="ko">일이 끝나면 맥도 꿀잠</span><span lang="en">When the work is done, so is your Mac</span></h2>
-  <p class="lead"><span lang="ko"><span class="ln">Claude Code나 Codex에 일을 맡기고 맥을 덮어 두세요.</span> <span class="ln"><b>작업이 끝나면 끄기</b>를 켜 두면 잠자기 방지가 저절로 꺼집니다.</span></span><span lang="en">Leave Claude Code or Codex running and close the lid. With <b>Turn off when work is done</b> on, it switches itself off.</span></p>
+  <h2><span lang="ko">일이 끝나면 맥도 꿀잠</span><span lang="en">When the work is done, so is your Mac</span><span lang="ja">作業が終わればMacもぐっすり</span><span lang="zh-Hans">任务完成，Mac 也睡个好觉</span></h2>
+  <p class="lead"><span lang="ko"><span class="ln">Claude Code나 Codex에 일을 맡기고 맥을 덮어 두세요.</span> <span class="ln"><b>작업이 끝나면 끄기</b>를 켜 두면 잠자기 방지가 저절로 꺼집니다.</span></span><span lang="en">Leave Claude Code or Codex running and close the lid. With <b>Turn off when work is done</b> on, it switches itself off.</span><span lang="ja"><span class="ln">Claude CodeやCodexに作業を任せて、Macを閉じておきましょう。</span><span class="ln"><b>作業が終わったらオフ</b>を使うと、スリープ防止が自動でオフになります。</span></span><span lang="zh-Hans"><span class="ln">把任务交给 Claude Code 或 Codex，然后合上 Mac。</span><span class="ln">启用<b>任务完成后关闭</b>后，防止睡眠会自动关闭。</span></span></p>
   <ol class="steps">
-    <li><canvas data-id="tiger" data-energy="1" aria-hidden="true"></canvas><h3><span lang="ko">일하는 중</span><span lang="en">Working</span></h3><p><span lang="ko">Claude Code나 Codex가 일하는 동안 맥이 깨어&nbsp;있습니다.</span><span lang="en">Awake while Claude Code or Codex is busy.</span></p></li>
-    <li><canvas data-id="tiger" data-energy="0.15" aria-hidden="true"></canvas><h3><span lang="ko">둘 다 3분 쉴 때</span><span lang="en">Both idle for 3 minutes</span></h3><p><span lang="ko">답이나 허락을 기다리는 동안은 일하는 중으로 봅니다.</span><span lang="en">Waiting for your answer or permission still counts as working.</span></p></li>
-    <li><canvas data-id="tiger" data-energy="0" aria-hidden="true"></canvas><h3><span lang="ko">맥도 쿨쿨</span><span lang="en">Good night</span></h3><p><span lang="ko">잠자기 방지가 꺼지고, 덮어&nbsp;둔 맥은 잠듭니다.</span><span lang="en">It turns off, and a Mac with its lid closed goes to sleep.</span></p></li>
+    <li><canvas data-id="tiger" data-energy="1" aria-hidden="true"></canvas><h3><span lang="ko">일하는 중</span><span lang="en">Working</span><span lang="ja">作業中</span><span lang="zh-Hans">工作中</span></h3><p><span lang="ko">Claude Code나 Codex가 일하는 동안 맥이 깨어&nbsp;있습니다.</span><span lang="en">Awake while Claude Code or Codex is busy.</span><span lang="ja">Claude CodeやCodexが作業している間、Macは起きています。</span><span lang="zh-Hans">Claude Code 或 Codex 工作时，Mac 会保持唤醒。</span></p></li>
+    <li><canvas data-id="tiger" data-energy="0.15" aria-hidden="true"></canvas><h3><span lang="ko">둘 다 3분 쉴 때</span><span lang="en">Both idle for 3 minutes</span><span lang="ja">どちらも3分間アイドル</span><span lang="zh-Hans">都空闲 3 分钟</span></h3><p><span lang="ko">답이나 허락을 기다리는 동안은 일하는 중으로 봅니다.</span><span lang="en">Waiting for your answer or permission still counts as working.</span><span lang="ja">返答や許可を待っている間は、作業中とみなします。</span><span lang="zh-Hans">等待你回复或授权时，仍视为工作中。</span></p></li>
+    <li><canvas data-id="tiger" data-energy="0" aria-hidden="true"></canvas><h3><span lang="ko">맥도 쿨쿨</span><span lang="en">Good night</span><span lang="ja">Macもすやすや</span><span lang="zh-Hans">Mac 也睡着了</span></h3><p><span lang="ko">잠자기 방지가 꺼지고, 덮어&nbsp;둔 맥은 잠듭니다.</span><span lang="en">It turns off, and a Mac with its lid closed goes to sleep.</span><span lang="ja">スリープ防止がオフになり、閉じてあるMacはスリープします。</span><span lang="zh-Hans">防止睡眠关闭，合着的 Mac 进入睡眠。</span></p></li>
   </ol>
   <div class="skill">
-    <div><h3><span lang="ko">채팅으로 켜고 끄기</span><span lang="en">Or just ask your agent</span></h3><p><span lang="ko">스킬을 설치하면 Claude Code나 Codex에 <span class="nb">“잠자기 방지 켜 줘”</span>처럼 입력해 켜고 끌&nbsp;수&nbsp;있습니다. 앱 없이도 됩니다.</span><span lang="en">Install the skill and tell Claude Code or Codex to “keep my Mac awake”. It works without the app, too.</span></p></div>
-    <div class="cmd"><code id="cmd">npx skills add zaehorang/BatteryZoo</code><button id="copy" aria-live="polite"><span lang="ko">복사</span><span lang="en">Copy</span></button></div>
+    <div><h3><span lang="ko">채팅으로 켜고 끄기</span><span lang="en">Or just ask your agent</span><span lang="ja">チャットでオン・オフ</span><span lang="zh-Hans">通过聊天开启和关闭</span></h3><p><span lang="ko">스킬을 설치하면 Claude Code나 Codex에 <span class="nb">“잠자기 방지 켜 줘”</span>처럼 입력해 켜고 끌&nbsp;수&nbsp;있습니다. 앱 없이도 됩니다.</span><span lang="en">Install the skill and tell Claude Code or Codex to “keep my Mac awake”. It works without the app, too.</span><span lang="ja">スキルをインストールすると、Claude CodeやCodexに<span class="nb">「スリープ防止をオンにして」</span>のように入力してオン・オフできます。アプリがなくても使えます。</span><span lang="zh-Hans">安装技能后，在 Claude Code 或 Codex 中输入<span class="nb">“开启防止睡眠”</span>之类的话，就能开启或关闭。不装 App 也能用。</span></p></div>
+    <div class="cmd"><code id="cmd">npx skills add zaehorang/BatteryZoo</code><button id="copy" aria-live="polite"><span lang="ko">복사</span><span lang="en">Copy</span><span lang="ja">コピー</span><span lang="zh-Hans">复制</span></button></div>
   </div>
 </div></section>
 
 <section class="bag"><div class="in">
   <canvas id="hot" aria-hidden="true"></canvas>
-  <div><h2><span lang="ko">잠자기 방지를 켠 채<br>가방에 넣지 마세요</span><span lang="en">Never bag it while it’s on</span></h2><p><span lang="ko">덮어도 맥이 계속 돌아 뜨거워질 수 있습니다. 뜨거워져도 저절로 꺼지지 않습니다.</span><span lang="en">Your Mac keeps running with the lid closed and can get hot. It does not turn itself off when it gets hot.</span></p></div>
+  <div><h2><span lang="ko">잠자기 방지를 켠 채<br>가방에 넣지 마세요</span><span lang="en">Never bag it while it’s on</span><span lang="ja">スリープ防止がオンのまま<br>バッグに入れないでください</span><span lang="zh-Hans">开启防止睡眠时，<br>不要把 Mac 放进包里</span></h2><p><span lang="ko">덮어도 맥이 계속 돌아 뜨거워질 수 있습니다. 뜨거워지면 저절로 꺼지지만, 이미 뜨거워진 뒤입니다.</span><span lang="en">Your Mac keeps running with the lid closed and can get hot. It turns itself off if it gets hot, but only after it is already hot.</span><span lang="ja">閉じていてもMacは動き続けるため、熱くなることがあります。熱くなると自動でオフになりますが、それはすでに熱くなった後です。</span><span lang="zh-Hans">合上后 Mac 仍在运行，可能会发热。过热时会自动关闭，但那时 Mac 已经很热了。</span></p></div>
 </div></section>
 
 <section id="install"><div class="in">
-  <h2><span lang="ko">설치 방법</span><span lang="en">Bring one home</span></h2>
+  <h2><span lang="ko">설치 방법</span><span lang="en">Bring one home</span><span lang="ja">インストール方法</span><span lang="zh-Hans">安装方法</span></h2>
   <ol class="how">
-    <li><div class="shot" aria-hidden="true"><div class="file"><img src="icon.png" alt="">BatteryZoo.app</div></div><h3><span lang="ko">내려받아 열기</span><span lang="en">Download and open</span></h3><p><span lang="ko"><a href="https://github.com/zaehorang/BatteryZoo/releases/latest/download/BatteryZoo.zip">BatteryZoo.zip</a>을 풀고, 앱을 응용 프로그램 폴더로 옮긴 뒤 여세요.</span><span lang="en">Unzip <a href="https://github.com/zaehorang/BatteryZoo/releases/latest/download/BatteryZoo.zip">BatteryZoo.zip</a>, move the app to your Applications folder, and open it.</span></p></li>
-    <li><div class="shot" aria-hidden="true"><div class="fake">BatteryZoo <span><b lang="ko">그래도 열기</b><b lang="en">Open Anyway</b></span></div></div><h3><span lang="ko">"그래도 열기" 누르기</span><span lang="en">Click Open Anyway</span></h3><p><span lang="ko">Apple의 확인(공증)을 받지 않은 앱이라 처음에는 macOS가 실행을 막습니다. 경고를 닫고 <b>시스템 설정 <span class="nb">&gt; 개인정보 보호 및 보안</span></b>에서 <b class="nb">그래도 열기</b>를 누르세요. <a href="https://support.apple.com/ko-kr/guide/mac-help/mh40616/mac">Apple 안내</a></span><span lang="en">The app is not notarized by Apple, so macOS blocks it the first time. Close the warning and go to <b>System Settings &gt; Privacy &amp; Security</b>. <a href="https://support.apple.com/guide/mac-help/mh40616/mac">Apple’s guide</a></span></p></li>
-    <li><div class="shot" aria-hidden="true"><canvas data-id="tiger" data-energy="1"></canvas></div><h3><span lang="ko">호랑이 깨우기</span><span lang="en">Wake the tiger</span></h3><p><span lang="ko">메뉴 막대의 호랑이를 누르고 <b>잠자기 방지</b>를 켜세요. 처음&nbsp;한&nbsp;번만 관리자 암호를 묻습니다.</span><span lang="en">Click the tiger in the menu bar and switch on <b>Keep awake</b>. It asks for an administrator password the first time only.</span></p></li>
+    <li><div class="shot" aria-hidden="true"><div class="file"><img src="icon.png" alt="">BatteryZoo.app</div></div><h3><span lang="ko">내려받아 열기</span><span lang="en">Download and open</span><span lang="ja">ダウンロードして開く</span><span lang="zh-Hans">下载并打开</span></h3><p><span lang="ko"><a href="https://github.com/zaehorang/BatteryZoo/releases/latest/download/BatteryZoo.zip">BatteryZoo.zip</a>을 풀고, 앱을 응용 프로그램 폴더로 옮긴 뒤 여세요.</span><span lang="en">Unzip <a href="https://github.com/zaehorang/BatteryZoo/releases/latest/download/BatteryZoo.zip">BatteryZoo.zip</a>, move the app to your Applications folder, and open it.</span><span lang="ja"><a href="https://github.com/zaehorang/BatteryZoo/releases/latest/download/BatteryZoo.zip">BatteryZoo.zip</a>を展開し、アプリを「アプリケーション」フォルダに移動してから開いてください。</span><span lang="zh-Hans">解压 <a href="https://github.com/zaehorang/BatteryZoo/releases/latest/download/BatteryZoo.zip">BatteryZoo.zip</a>，把 App 移到“应用程序”文件夹，然后打开。</span></p></li>
+    <li><div class="shot" aria-hidden="true"><div class="fake">BatteryZoo <span><b lang="ko">열기</b><b lang="en">Open</b><b lang="ja">開く</b><b lang="zh-Hans">打开</b></span></div></div><h3><span lang="ko">"열기" 누르기</span><span lang="en">Click Open</span><span lang="ja">「開く」をクリック</span><span lang="zh-Hans">点按“打开”</span></h3><p><span lang="ko">처음 열 때 macOS가 인터넷에서 내려받은 앱을 열지 묻습니다. <b>열기</b>를 누르세요. Apple의 확인(공증)을 받은 앱입니다.</span><span lang="en">The first time, macOS asks whether to open an app downloaded from the internet. Click <b>Open</b>. The app is notarized by Apple.</span><span lang="ja">初めて開くとき、インターネットからダウンロードしたアプリを開くかどうかmacOSが確認します。<b>開く</b>をクリックしてください。Appleの公証を受けたアプリです。</span><span lang="zh-Hans">首次打开时，macOS 会询问是否打开从互联网下载的 App。请点按<b>打开</b>。此 App 已经过 Apple 公证。</span></p></li>
+    <li><div class="shot" aria-hidden="true"><canvas data-id="tiger" data-energy="1"></canvas></div><h3><span lang="ko">호랑이 깨우기</span><span lang="en">Wake the tiger</span><span lang="ja">トラを起こす</span><span lang="zh-Hans">叫醒老虎</span></h3><p><span lang="ko">메뉴 막대의 호랑이를 누르고 <b>잠자기 방지</b>를 켜세요. 처음&nbsp;한&nbsp;번만 관리자 암호를 묻습니다.</span><span lang="en">Click the tiger in the menu bar and switch on <b>Keep awake</b>. It asks for an administrator password the first time only.</span><span lang="ja">メニューバーのトラをクリックし、<b>スリープ防止</b>をオンにしてください。管理者パスワードを求めるのは最初の1回だけです。</span><span lang="zh-Hans">点按菜单栏里的老虎，开启<b>防止睡眠</b>。只有第一次需要输入管理员密码。</span></p></li>
   </ol>
-  <p class="early"><span lang="ko"><b>초기 버전입니다.</b> 새 맥에서 처음 설정하는 과정과 Intel 맥은 아직 시험하지 못했습니다. 문제가 있으면 <a href="https://github.com/zaehorang/BatteryZoo/issues">Issues</a>에 알려 주세요.</span><span lang="en"><b>This is an early version.</b> First-time setup on a new Mac and Intel Macs have not been tested yet. If something goes wrong, please open an <a href="https://github.com/zaehorang/BatteryZoo/issues">issue</a>.</span></p>
+  <p class="early"><span lang="ko"><b>초기 버전입니다.</b> Intel 맥북을 덮는 것과 macOS 14는 아직 시험하지 못했습니다. 문제가 있으면 <a href="https://github.com/zaehorang/BatteryZoo/issues">Issues</a>에 알려 주세요.</span><span lang="en"><b>This is an early version.</b> Closing the lid on an Intel MacBook and macOS 14 have not been tested yet. If something goes wrong, please open an <a href="https://github.com/zaehorang/BatteryZoo/issues">issue</a>.</span><span lang="ja"><b>初期バージョンです。</b>Intel MacBookを閉じた状態と、macOS 14ではまだテストしていません。問題があれば<a href="https://github.com/zaehorang/BatteryZoo/issues">Issues</a>でお知らせください。</span><span lang="zh-Hans"><b>这是早期版本。</b>尚未测试合上 Intel MacBook 的情况，也未在 macOS 14 上测试。如遇问题，请在 <a href="https://github.com/zaehorang/BatteryZoo/issues">Issues</a> 中告诉我们。</span></p>
 </div></section>
 
 <section id="faq" class="soft"><div class="in">
-  <h2><span lang="ko">궁금한 점</span><span lang="en">Questions</span></h2>
+  <h2><span lang="ko">궁금한 점</span><span lang="en">Questions</span><span lang="ja">よくある質問</span><span lang="zh-Hans">常见问题</span></h2>
   <div class="faq">
-    <details open><summary><span lang="ko">배터리를 관리해 주는 앱인가요?</span><span lang="en">Is this a battery manager?</span></summary><div><span lang="ko">아니요. 맥을 덮어도 잠들지 않게 하는 앱입니다. 배터리 수명이나 충전량은 관리하지 않습니다. 배터리가 20%&nbsp;이하가 되면 잠자기 방지만 꺼집니다.</span><span lang="en">No. It keeps your Mac awake with the lid closed. It does not manage battery health or charging. It only turns itself off when the battery reaches 20%.</span></div></details>
-    <details><summary><span lang="ko">무료인가요?</span><span lang="en">Is it free?</span></summary><div><span lang="ko">네. MIT 라이선스로 코드도 공개합니다. 내려받은 파일을 믿기 어렵다면 코드를 확인하고 Xcode로 직접 빌드할&nbsp;수&nbsp;있습니다.</span><span lang="en">Yes, and the code is open under the MIT license. If you would rather not trust the download, read the code and build it yourself with Xcode.</span></div></details>
-    <details><summary><span lang="ko">왜 관리자 암호를 묻나요?</span><span lang="en">Why does it ask for an administrator password?</span></summary><div><span lang="ko">macOS의 잠자기 설정(<code>pmset disablesleep</code>)을 바꾸려면 필요합니다. 처음 한 번 허용하면 그 설정을 켜고 끄는 두 명령만 암호 없이 실행합니다. 앱은 암호를 보거나 저장하지 않고, 네트워크도 쓰지 않습니다.</span><span lang="en">Changing the macOS sleep setting (<code>pmset disablesleep</code>) requires it. After you allow it once, only the two commands that switch that setting run without a password. The app never sees or stores your password, and it does not use the network.</span></div></details>
-    <details><summary><span lang="ko">동물이 움직이면 신경 쓰이지 않나요?</span><span lang="en">Will the animal distract me?</span></summary><div><span lang="ko">메뉴 막대에서는 평소 1분에 한 번쯤만 움직입니다. <b>설정</b>에서 <b>동물 움직임</b>을 끌&nbsp;수&nbsp;있고, macOS의 동작&nbsp;줄이기를 켜&nbsp;두면 움직이지 않습니다.</span><span lang="en">In the menu bar it normally moves only about once a minute. You can turn this off with <b>Animate</b> in Settings, and it stays still when Reduce Motion is on in macOS.</span></div></details>
-    <details><summary><span lang="ko">앱은 어떻게 제거하나요?</span><span lang="en">How do I uninstall it?</span></summary><div><span lang="ko">메뉴 막대의 동물을 누르고 <b>설정</b>에서 <b>앱 제거하기 전 설정 지우기…</b> 항목을 누른 뒤 앱을 휴지통에 버리세요. 앱만 버리면 바뀐 맥 설정이 그대로 남습니다.</span><span lang="en">Click the animal, open <b>Settings</b>, choose <b>Remove settings before uninstalling…</b>, then move the app to the Trash. Deleting just the app leaves its settings on your Mac.</span></div></details>
+    <details open><summary><span lang="ko">배터리를 관리해 주는 앱인가요?</span><span lang="en">Is this a battery manager?</span><span lang="ja">バッテリーを管理するアプリですか？</span><span lang="zh-Hans">这是电池管理 App 吗？</span></summary><div><span lang="ko">아니요. 맥을 덮어도 잠들지 않게 하는 앱입니다. 배터리 수명이나 충전량은 관리하지 않습니다. 배터리가 20%&nbsp;이하가 되면 잠자기 방지만 꺼집니다.</span><span lang="en">No. It keeps your Mac awake with the lid closed. It does not manage battery health or charging. It only turns itself off when the battery reaches 20%.</span><span lang="ja">いいえ。Macを閉じてもスリープさせないアプリです。バッテリーの寿命や充電量は管理しません。バッテリーが20%以下になると、スリープ防止だけがオフになります。</span><span lang="zh-Hans">不是。它让 Mac 合上后也不会睡眠，不管理电池寿命或充电量。电量降至 20% 及以下时，只会关闭防止睡眠。</span></div></details>
+    <details><summary><span lang="ko">무료인가요?</span><span lang="en">Is it free?</span><span lang="ja">無料ですか？</span><span lang="zh-Hans">免费吗？</span></summary><div><span lang="ko">네. MIT 라이선스로 코드도 공개합니다. 내려받은 파일을 믿기 어렵다면 코드를 확인하고 Xcode 26 이상으로 직접 빌드할&nbsp;수&nbsp;있습니다.</span><span lang="en">Yes, and the code is open under the MIT license. If you would rather not trust the download, read the code and build it yourself with Xcode 26 or later.</span><span lang="ja">はい。コードもMITライセンスで公開しています。ダウンロードしたファイルが心配な場合は、コードを確認し、Xcode 26以降で自分でビルドできます。</span><span lang="zh-Hans">免费。代码也以 MIT 许可证公开。如果不放心下载的文件，可以查看代码，并用 Xcode 26 或更高版本自行构建。</span></div></details>
+    <details><summary><span lang="ko">왜 관리자 암호를 묻나요?</span><span lang="en">Why does it ask for an administrator password?</span><span lang="ja">なぜ管理者パスワードが必要ですか？</span><span lang="zh-Hans">为什么需要管理员密码？</span></summary><div><span lang="ko">macOS의 잠자기 설정(<code>pmset disablesleep</code>)을 바꾸려면 필요합니다. 처음 한 번 허용하면 그 설정을 켜고 끄는 두 명령만 암호 없이 실행합니다. 앱은 암호를 보거나 저장하지 않고, 네트워크도 쓰지 않습니다.</span><span lang="en">Changing the macOS sleep setting (<code>pmset disablesleep</code>) requires it. After you allow it once, only the two commands that switch that setting run without a password. The app never sees or stores your password, and it does not use the network.</span><span lang="ja">macOSのスリープ設定（<code>pmset disablesleep</code>）を変更するために必要です。最初に一度許可すると、その設定を切り替える2つのコマンドだけがパスワードなしで実行されます。アプリがパスワードを見たり保存したりすることはなく、ネットワークも使いません。</span><span lang="zh-Hans">更改 macOS 的睡眠设置（<code>pmset disablesleep</code>）需要管理员密码。首次允许后，只有切换该设置的两条命令可以免密码运行。App 不会查看或保存密码，也不使用网络。</span></div></details>
+    <details><summary><span lang="ko">동물이 움직이면 신경 쓰이지 않나요?</span><span lang="en">Will the animal distract me?</span><span lang="ja">動物が動くと気になりませんか？</span><span lang="zh-Hans">动物动来动去会分心吗？</span></summary><div><span lang="ko">메뉴 막대에서는 평소 1분에 한 번쯤만 움직입니다. <b>설정</b>에서 <b>동물 움직임</b>을 끌&nbsp;수&nbsp;있고, macOS의 동작&nbsp;줄이기를 켜&nbsp;두면 움직이지 않습니다.</span><span lang="en">In the menu bar it normally moves only about once a minute. You can turn this off with <b>Animate</b> in Settings, and it stays still when Reduce Motion is on in macOS.</span><span lang="ja">メニューバーでは、普段は1分に1回ほどしか動きません。<b>設定</b>の<b>動物の動き</b>でオフにでき、macOSの「視差効果を減らす」がオンのときも動きません。</span><span lang="zh-Hans">在菜单栏里，平时大约一分钟才动一次。可以在<b>设置</b>中关闭<b>动物动画</b>；macOS 开启“减弱动态效果”时，它也不会动。</span></div></details>
+    <details><summary><span lang="ko">앱은 어떻게 제거하나요?</span><span lang="en">How do I uninstall it?</span><span lang="ja">アプリはどうやって削除しますか？</span><span lang="zh-Hans">如何卸载 App？</span></summary><div><span lang="ko">메뉴 막대의 동물을 누르고 <b>설정</b>에서 <b>앱 제거하기 전 설정 지우기…</b> 항목을 누른 뒤 앱을 휴지통에 버리세요. 앱만 버리면 바뀐 맥 설정이 그대로 남습니다.</span><span lang="en">Click the animal, open <b>Settings</b>, choose <b>Remove settings before uninstalling…</b>, then move the app to the Trash. Deleting just the app leaves its settings on your Mac.</span><span lang="ja">メニューバーの動物をクリックし、<b>設定</b>で<b>アプリを削除する前に設定を消去…</b>を選んでから、アプリをゴミ箱に入れてください。アプリだけを削除すると、変更した設定がMacに残ります。</span><span lang="zh-Hans">点按菜单栏里的动物，在<b>设置</b>中选择<b>卸载前移除设置…</b>，然后把 App 移到废纸篓。如果只删除 App，更改过的设置会留在 Mac 上。</span></div></details>
   </div>
 </div></section>
 </main>
 
 <section class="end">
-  <h2><span lang="ko">맥은 덮고, 눈은 번쩍</span><span lang="en">Close the lid. They’ve got this.</span></h2>
-  <div class="do"><a class="get" href="https://github.com/zaehorang/BatteryZoo/releases/latest/download/BatteryZoo.zip"><span lang="ko">맥용 앱 무료 내려받기</span><span lang="en">Download free for Mac</span></a></div>
+  <h2><span lang="ko">맥은 덮고, 눈은 번쩍</span><span lang="en">Close the lid. They’ve got this.</span><span lang="ja">フタを閉じて、あとはおまかせ</span><span lang="zh-Hans">合上盖子，交给它们</span></h2>
+  <div class="do"><a class="get" href="https://github.com/zaehorang/BatteryZoo/releases/latest/download/BatteryZoo.zip"><span lang="ko">맥용 앱 무료 내려받기</span><span lang="en">Download free for Mac</span><span lang="ja">Mac版を無料ダウンロード</span><span lang="zh-Hans">免费下载 Mac 版</span></a></div>
   <div class="line" id="line" aria-hidden="true"></div>
   <div class="mac" aria-hidden="true"><i></i><b></b></div>
 </section>
 <footer><div class="in">
-  <b>BatteryZoo</b><a href="https://github.com/zaehorang/BatteryZoo">GitHub</a><a href="https://github.com/zaehorang/BatteryZoo/issues"><span lang="ko">문제 알리기</span><span lang="en">Report a problem</span></a><a href="https://github.com/zaehorang/BatteryZoo/blob/main/LICENSE">MIT</a>
+  <b>BatteryZoo</b><a href="https://github.com/zaehorang/BatteryZoo">GitHub</a><a href="https://github.com/zaehorang/BatteryZoo/issues"><span lang="ko">문제 알리기</span><span lang="en">Report a problem</span><span lang="ja">問題を報告</span><span lang="zh-Hans">报告问题</span></a><a href="https://github.com/zaehorang/BatteryZoo/blob/main/LICENSE">MIT</a><a href="support.html"><span lang="ko">지원</span><span lang="en">Support</span><span lang="ja">サポート</span><span lang="zh-Hans">支持</span></a><a href="privacy.html"><span lang="ko">개인정보 처리방침</span><span lang="en">Privacy</span><span lang="ja">プライバシーポリシー</span><span lang="zh-Hans">隐私政策</span></a>
   <button class="gap" id="still"></button>
 </div></footer>
 
@@ -345,20 +370,21 @@ footer .gap{margin-left:auto}
 <script>
 {
   const $ = id => document.getElementById(id);
-  const L = (ko, en) => `<span lang="ko">${ko}</span><span lang="en">${en}</span>`;
-  // [한국어 이름, 영어 이름, 깨어나는 동작]
+  const LANGS = ['ko', 'en', 'ja', 'zh-Hans'];
+  const L = (...words) => words.map((w, i) => `<span lang="${LANGS[i]}">${w}</span>`).join('');
+  // 이름과 깨어나는 동작. 순서는 LANGS와 같다.
   const ANIMALS = {
-    tiger: ['호랑이', 'Tiger', '눈 번쩍 뜨고 포효', 'Eyes open, then one big roar'],
-    dragon: ['용', 'Dragon', '일어나자마자 불 뿜기', 'Breathes fire before breakfast'],
-    rabbit: ['토끼', 'Rabbit', '처진 귀 한쪽씩 쫑긋', 'Perks up one ear at a time'],
-    dog: ['강아지', 'Dog', '고개 털며 귀 펄럭', 'Shakes until its ears flap'],
-    turtle: ['거북이', 'Turtle', '등딱지에서 머리 쏙', 'Pops its head out of its shell'],
-    cat: ['고양이', 'Cat', '몸 쭉 늘려 기지개', 'Starts with a good long stretch'],
-    fox: ['여우', 'Fox', '실눈 뜨고 양옆 살피기', 'Squints left, then right'],
-    panda: ['판다', 'Panda', '제자리에서 한 바퀴', 'Rolls all the way around'],
-    frog: ['개구리', 'Frog', '폴짝폴짝 두 번', 'Hops, then hops again'],
-    owl: ['부엉이', 'Owl', '고개 양쪽으로 휙휙', 'Swivels its head both ways'],
-    pig: ['돼지', 'Pig', '콧김으로 불 뿜기', 'Snorts little flames'],
+    tiger: { name: ['호랑이', 'Tiger', 'トラ', '老虎'], move: ['눈 번쩍 뜨고 포효', 'Eyes open, then one big roar', '目をカッと開いてひと吠え', '睁大眼睛，一声长啸'] },
+    dragon: { name: ['용', 'Dragon', '龍', '龙'], move: ['일어나자마자 불 뿜기', 'Breathes fire before breakfast', '起きてすぐ火をふく', '一醒来就喷火'] },
+    rabbit: { name: ['토끼', 'Rabbit', 'うさぎ', '兔子'], move: ['처진 귀 한쪽씩 쫑긋', 'Perks up one ear at a time', '垂れた耳を片方ずつピン', '耳朵一只一只竖起来'] },
+    dog: { name: ['강아지', 'Dog', '犬', '小狗'], move: ['고개 털며 귀 펄럭', 'Shakes until its ears flap', '頭をふって耳をパタパタ', '甩甩头，耳朵啪嗒响'] },
+    turtle: { name: ['거북이', 'Turtle', 'カメ', '乌龟'], move: ['등딱지에서 머리 쏙', 'Pops its head out of its shell', '甲羅から頭をひょっこり', '从壳里探出头'] },
+    cat: { name: ['고양이', 'Cat', '猫', '猫咪'], move: ['몸 쭉 늘려 기지개', 'Starts with a good long stretch', '体をぐーんと伸ばす', '伸个大大的懒腰'] },
+    fox: { name: ['여우', 'Fox', 'キツネ', '狐狸'], move: ['실눈 뜨고 양옆 살피기', 'Squints left, then right', '薄目で左右をチラリ', '眯着眼左右看看'] },
+    panda: { name: ['판다', 'Panda', 'パンダ', '熊猫'], move: ['제자리에서 한 바퀴', 'Rolls all the way around', 'その場でころんと一回転', '原地打个滚'] },
+    frog: { name: ['개구리', 'Frog', 'カエル', '青蛙'], move: ['폴짝폴짝 두 번', 'Hops, then hops again', 'ぴょんぴょんと2回', '蹦蹦跳两下'] },
+    owl: { name: ['부엉이', 'Owl', 'フクロウ', '猫头鹰'], move: ['고개 양쪽으로 휙휙', 'Swivels its head both ways', '頭を左右にくるくる', '脑袋左右转一转'] },
+    pig: { name: ['돼지', 'Pig', 'ブタ', '小猪'], move: ['콧김으로 불 뿜기', 'Snorts little flames', '鼻息で火をふく', '用鼻子喷火'] },
   };
   const IDS = Object.keys(ANIMALS), CREW = ['rabbit', 'frog', 'tiger', 'dog', 'panda'];
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -423,7 +449,7 @@ footer .gap{margin-left:auto}
   crew.forEach(a => a.button.onclick = () => a.on ? replay(a) : setOn(true));
 
   // 동물원
-  $('cages').innerHTML = IDS.map(id => `<button class="cage" data-id="${id}" aria-pressed="false"><canvas aria-hidden="true"></canvas><strong>${L(ANIMALS[id][0], ANIMALS[id][1])}</strong><small>${L(ANIMALS[id][2], ANIMALS[id][3])}</small></button>`).join('')
+  $('cages').innerHTML = IDS.map(id => `<button class="cage" data-id="${id}" aria-pressed="false"><canvas aria-hidden="true"></canvas><strong>${L(...ANIMALS[id].name)}</strong><small>${L(...ANIMALS[id].move)}</small></button>`).join('')
     + `<button class="cage all" id="all"><strong></strong></button>`;
   const cages = [...document.querySelectorAll('.cage[data-id]')].map(b => {
     const a = actor(b.firstChild, b.dataset.id, false, { button: b, cage: true });
@@ -435,7 +461,7 @@ footer .gap{margin-left:auto}
     a.button.classList.toggle('up', a.on);
     a.button.setAttribute('aria-pressed', a.on);
     const every = cages.every(c => c.on);
-    $('all').firstChild.innerHTML = every ? L('모두 재우기', 'Tuck them all in') : L('모두 깨우기', 'Wake them all');
+    $('all').firstChild.innerHTML = every ? L('모두 재우기', 'Tuck them all in', 'みんな寝かせる', '全部哄睡') : L('모두 깨우기', 'Wake them all', 'みんな起こす', '全部叫醒');
   }
   $('all').onclick = () => { const value = !cages.every(c => c.on); cages.forEach((a, i) => cage(a, value, i * .09)); };
   cage(cages[0], true);
@@ -444,10 +470,11 @@ footer .gap{margin-left:auto}
   const mini = actor($('mini'), who, true, { plain: true }), big = actor($('big'), who, true);
   $('pick').innerHTML = IDS.map(id => `<button data-id="${id}"><canvas aria-hidden="true"></canvas></button>`).join('');
   const picks = [...$('pick').children].map(b => { const a = actor(b.firstChild, b.dataset.id, false, { button: b, plain: true }); b.onclick = () => { who = a.id; show(); }; return a; });
-  const time = m => { const h = Math.floor(m / 60), r = m % 60; return [[h && `${h}시간`, (r || !h) && `${r}분`], [h && `${h} hr`, (r || !h) && `${r} min`]].map(x => x.filter(Boolean).join(' ')); };
+  const UNITS = [['시간', '분'], [' hr', ' min'], ['時間', '分'], [' 小时', ' 分钟']];
+  const time = m => UNITS.map(([H, M], i) => [m >= 60 && Math.floor(m / 60) + H, (m % 60 || m < 60) && m % 60 + M].filter(Boolean).join(i === 2 ? '' : ' '));
 
   function show() {
-    const energy = plugged ? 1 : Math.min(1, left / 240 * 1.5), [ko, en] = time(left);
+    const energy = plugged ? 1 : Math.min(1, left / 240 * 1.5), times = time(left), [ko, en, ja, zh] = times;
     document.body.dataset.on = on;
     for (const id of ['power', 'power2']) $(id).setAttribute('aria-checked', on);
     // 고른 동물이 가운데 앉는다. 이미 옆에 있으면 자리를 바꾼다.
@@ -461,14 +488,15 @@ footer .gap{margin-left:auto}
     picks.forEach(a => { a.on = on && a.id === who; a.start = -99; a.energy = energy; a.button.setAttribute('aria-pressed', a.id === who); });
     actors.forEach(a => a.dirty = true);
     suns.forEach(s => s.dirty = true);
-    $('whoName').innerHTML = L(ANIMALS[who][0], ANIMALS[who][1]);
-    $('sub').innerHTML = on ? L('켜짐', 'On') : L('꺼짐', 'Off');
-    $('note').innerHTML = !on ? L('맥을 덮으면 바로 잠듭니다', 'Your Mac sleeps when you close it')
-      : plugged ? L('충전 중에는 직접 끌 때까지 켜져 있습니다', 'Plugged in, so it stays on until you turn it off')
-      : L(`${ko} 뒤 또는 배터리 20% 이하에서 꺼집니다`, `Turns off in ${en} or at 20% battery or below`);
+    $('whoName').innerHTML = L(...ANIMALS[who].name);
+    $('sub').innerHTML = on ? L('켜짐', 'On', 'オン', '已开启') : L('꺼짐', 'Off', 'オフ', '已关闭');
+    $('note').innerHTML = !on ? L('맥을 덮으면 바로 잠듭니다', 'Your Mac sleeps when you close it', 'Macを閉じるとすぐにスリープします', '合上 Mac 后会立即睡眠')
+      : plugged ? L('충전 중에는 직접 끌 때까지 켜져 있습니다', 'Plugged in, so it stays on until you turn it off', '充電中は手動でオフにするまで<span class="nb">オンのままです</span>', '充电时会保持开启，直到手动关闭')
+      : L(`${ko} 뒤 또는 배터리 20% 이하에서 꺼집니다`, `Turns off in ${en} or at 20% battery or below`,
+        `${ja}後かバッテリー20%以下でオフになります`, `${zh}后或电量降至 20% 及以下时关闭`);
     for (const b of $('plug').children) b.setAttribute('aria-pressed', (b.dataset.p === 'true') === plugged);
     $('leftBox').setAttribute('aria-disabled', plugged);
-    $('left').value = left; $('leftOut').innerHTML = plugged ? L('제한 없음', 'No limit') : L(ko, en);
+    $('left').value = left; $('leftOut').innerHTML = plugged ? L('제한 없음', 'No limit', '制限なし', '无限制') : L(...times);
     label();
   }
   function setOn(value) { on = value; if (on && !left) left = 240; show(); }
@@ -484,24 +512,24 @@ footer .gap{margin-left:auto}
 
   // 언어, 복사, 움직임
   function label() {
-    const ko = document.documentElement.lang === 'ko', name = id => ANIMALS[id][ko ? 0 : 1];
+    const lang = document.documentElement.lang, name = id => ANIMALS[id].name[LANGS.indexOf(lang)];
     crew.forEach(a => a.button.setAttribute('aria-label', name(a.id)));
     picks.forEach(a => a.button.setAttribute('aria-label', name(a.id)));
-    for (const b of $('lang').children) b.setAttribute('aria-pressed', (b.dataset.lang === 'ko') === ko);
-    $('still').innerHTML = still ? L('움직임 켜기', 'Play animations') : L('움직임 멈추기', 'Pause animations');
+    for (const b of $('lang').children) b.setAttribute('aria-pressed', b.dataset.lang === lang);
+    $('still').innerHTML = still ? L('움직임 켜기', 'Play animations', '動きを再生', '播放动画') : L('움직임 멈추기', 'Pause animations', '動きを止める', '暂停动画');
   }
-  function speak(lang) { document.documentElement.lang = lang; label(); }
+  function speak(lang) { document.documentElement.lang = lang; font(lang); label(); }
   $('lang').onclick = e => {
     const lang = e.target.dataset.lang;
     if (!lang) return;
     speak(lang);
     try { localStorage.setItem('lang', lang); } catch {}
   };
-  addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h === 'ko' || h === 'en') speak(h); });
+  addEventListener('hashchange', () => { const lang = pick(location.hash.slice(1)); if (lang) speak(lang); });
   $('copy').onclick = async () => {
-    try { await navigator.clipboard.writeText($('cmd').textContent); $('copy').innerHTML = L('복사됨', 'Copied'); }
-    catch { getSelection().selectAllChildren($('cmd')); $('copy').innerHTML = L('선택됨', 'Selected'); }
-    setTimeout(() => $('copy').innerHTML = L('복사', 'Copy'), 2000);
+    try { await navigator.clipboard.writeText($('cmd').textContent); $('copy').innerHTML = L('복사됨', 'Copied', 'コピーしました', '已复制'); }
+    catch { getSelection().selectAllChildren($('cmd')); $('copy').innerHTML = L('선택됨', 'Selected', '選択しました', '已选择'); }
+    setTimeout(() => $('copy').innerHTML = L('복사', 'Copy', 'コピー', '复制'), 2000);
   };
   $('still').onclick = () => { still = !still; show(); };
   addEventListener('resize', () => { actors.forEach(a => a.dirty = true); suns.forEach(s => s.dirty = true); });

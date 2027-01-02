@@ -50,12 +50,12 @@ macOS 14 or later. Free and open source. [How to open it the first time](#instal
 > This is an early version. Opening the app, setting it up, and turning it on and off were tested on clean virtual Macs with macOS 15 and 26, on Apple silicon and Intel. Not tested yet: closing the lid on an Intel MacBook, and macOS 14. If something goes wrong, please open an [issue](https://github.com/zaehorang/BatteryZoo/issues).
 
 1. Unzip the download, move `BatteryZoo.app` to your Applications folder, and open it.
-2. The app is not notarized by Apple, so macOS blocks it the first time. Close the warning, go to **System Settings > Privacy & Security**, and click **Open Anyway**. The button is there for about an hour after you try to open the app. ([Apple's guide](https://support.apple.com/guide/mac-help/mh40616/mac))
+2. The first time, macOS asks whether to open an app downloaded from the internet. Click **Open**. The app is notarized by Apple.
 3. Click the animal in the menu bar and switch on **Keep awake**. It asks for an administrator password the first time only.
 
 The app is in English, Korean, Japanese, and Simplified Chinese. It follows your Mac's language and uses English for any other language.
 
-If you would rather not trust the download, read the code and build it yourself with `app/build.sh`. You need Xcode.
+If you would rather not trust the download, read the code and build it yourself with `app/build.sh`. You need Xcode 26 or later.
 
 ## Install the skill
 
