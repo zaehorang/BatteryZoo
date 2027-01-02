@@ -75,14 +75,14 @@ lid_closed() {
   lid=$(/usr/sbin/ioreg -r -k AppleClamshellState -d 1)
   [[ "$lid" == *'"AppleClamshellState" = Yes'* && "$lid" == *'"AppleClamshellCausesSleep" = Yes'* ]]
 }
-# macOS가 알리는 열 단계(libkern/OSThermalNotification.h). 2는 ProcessInfo의 serious, 3부터는 critical이다.
-# 열어 두고 쓸 때는 일이 많아도 2가 되므로 덮었을 때만 2에서 끈다.
+# macOS가 알리는 열 단계(libkern/OSThermalNotification.h). 3은 ProcessInfo의 serious, 4는 critical이다.
+# 열어 두고 쓸 때는 일이 많아도 3이 될 수 있어 덮었을 때만 3에서 끈다.
 too_hot() {
   local level
   level=$(/usr/bin/notifyutil -g com.apple.system.thermalpressurelevel 2>/dev/null)
   level=${level##* }
   [[ "$level" =~ ^[0-9]+$ ]] || return 1
-  [ "$level" -ge 3 ] || { [ "$level" = 2 ] && [[ "$(/usr/sbin/ioreg -r -k AppleClamshellState -d 1)" == *'"AppleClamshellState" = Yes'* ]]; }
+  [ "$level" -ge 4 ] || { [ "$level" = 3 ] && [[ "$(/usr/sbin/ioreg -r -k AppleClamshellState -d 1)" == *'"AppleClamshellState" = Yes'* ]]; }
 }
 sleep_if_closed() {
   lid_closed || return 0

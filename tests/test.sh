@@ -85,17 +85,19 @@ run on
 ok "배터리가 이미 하한이면 켜지 않는다" '[ $code != 0 ] && ! on_now'
 last() { grep -v ' slept ' "$STATE/history" 2>/dev/null | tail -n 1 | cut -d' ' -f3-; }
 events() { cut -d' ' -f2 "$STATE/history" 2>/dev/null | tr '\n' ' '; }
-reset; run on; echo 2 > "$T/heat"; tick
+reset; run on; echo 3 > "$T/heat"; tick
 ok "열어 두면 조금 뜨거워도 켜져 있다" on_now
-echo Yes > "$T/lid"; tick
+echo 2 > "$T/heat"; echo Yes > "$T/lid"; tick
+ok "덮어도 미지근하면 켜져 있다" on_now
+echo 3 > "$T/heat"; tick
 ok "덮은 맥이 뜨거우면 끄고 재운다" '! on_now && [ "$(last)" = hot ] && grep -q sleepnow "$T/log" && [ ! -f "$STATE/active" ] && [ ! -f "$T/loaded" ]'
-reset; run on; echo 3 > "$T/heat"; tick; run status
+reset; run on; echo 4 > "$T/heat"; tick; run status
 ok "많이 뜨거우면 열려 있어도 끈다" '! on_now && [[ "$out" == *"맥이 뜨거워 꺼짐"* ]]'
 run on
 ok "뜨거우면 켜지 않는다" '[ $code != 0 ] && ! on_now && [[ "$out" == "맥이 뜨거워서"* ]]'
 reset; run on; echo > "$T/heat"; tick
 ok "열을 읽지 못하면 켜진 채로 둔다" on_now
-echo Yes > "$T/lid"; echo 2 > "$T/heat"; printf '#!/bin/bash\necho 0 > "$T/heat"\n' > "$T/bin/sleep"; tick; printf '#!/bin/bash\n' > "$T/bin/sleep"
+echo Yes > "$T/lid"; echo 3 > "$T/heat"; printf '#!/bin/bash\necho 0 > "$T/heat"\n' > "$T/bin/sleep"; tick; printf '#!/bin/bash\n' > "$T/bin/sleep"
 ok "끄는 사이에 식어도 재우고 정리한다" '! on_now && grep -q sleepnow "$T/log" && [ ! -f "$T/loaded" ]'
 reset; run on; run off
 ok "직접 끄면 그렇게 적는다" '[ "$(last)" = manual ] && [[ "$out" == *"직접 끔"* ]]'
