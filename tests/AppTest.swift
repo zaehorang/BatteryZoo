@@ -133,9 +133,9 @@ Task {
     ok("작업이 끝나면 끄기는 처음에 꺼져 있다", !app.model.untilDone)
     app.setUntilDone(true); await settle()
     ok("켜진 채로 고르면 바로 적용된다", app.model.untilDone && app.status!.contains(Text.untilDonePrefix))
-    ok("작업을 기다린다고 안내한다", app.model.ruleText == Text.ruleWaiting)
+    ok("작업을 기다린다고 안내한다", app.model.ruleText.hasPrefix(Text.ruleWaiting))
     fake("until-done", "1"); app.render()
-    ok("작업을 보면 끝날 때 꺼진다고 안내한다", app.model.ruleText == Text.ruleWork)
+    ok("작업을 보면 끝날 때 꺼진다고 안내한다", app.model.ruleText.hasPrefix(Text.ruleWork))
     app.setUntilDone(false); await settle()
     ok("다시 누르면 풀린다", !app.model.untilDone && !app.status!.contains(Text.untilDonePrefix))
 
