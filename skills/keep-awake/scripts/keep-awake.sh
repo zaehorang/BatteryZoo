@@ -2,6 +2,7 @@
 # 맥북을 덮어도 잠들지 않게 켜고 끈다.
 # 충전 중에는 끌 때까지 켜 두고, 충전기를 빼면 정한 시간 뒤나 배터리 하한에서 끈다.
 # 원하면 Claude Code와 Codex의 작업이 모두 끝났을 때도 끈다.
+# 켜 둔 동안에는 macOS가 뜨거워진 맥을 재우지 못하므로, 뜨거워지면 직접 끈다.
 # 사용법: keep-awake.sh on [4h|30m] [배터리 하한%] [--until-done] | until-done [off] | off | status | setup | uninstall
 set -u
 LABEL=local.keep-awake
@@ -10,7 +11,7 @@ ACTIVE="$STATE/active"    # "배터리로 버틸 시간(초) 배터리하한 켠
 UNPLUGGED="$STATE/unplugged"    # 충전기를 뺀 시각(epoch). 충전 중에는 없다.
 UNTIL_DONE="$STATE/until-done"    # 있으면 작업이 끝날 때 끈다. 작업을 마지막으로 본 시각(epoch), 아직 못 봤으면 빈 파일.
 # 한 줄에 하나씩 "시각(epoch) on", "시각 off 이유 값", "잠든시각 slept 깬시각"을 적는다.
-# 이유는 done, battery(하한%), time(초), manual, unknown. 밖에서 끄면 off 줄이 없다.
+# 이유는 done, battery(하한%), time(초), manual, hot, unknown. 밖에서 끄면 off 줄이 없다.
 HISTORY="$STATE/history"
 UNSURE=60    # 알아볼 수 없는 Codex 기록은 마지막으로 바뀐 뒤 이만큼(분) 작업 중으로 본다. 영영 켜져 있지 않게 한다.
 GRACE=180    # 작업이 이만큼(초) 계속 안 보이면 끝난 것으로 본다. 이어지는 작업 사이에 꺼지지 않게 한다.
@@ -73,6 +74,15 @@ lid_closed() {
   local lid
   lid=$(/usr/sbin/ioreg -r -k AppleClamshellState -d 1)
   [[ "$lid" == *'"AppleClamshellState" = Yes'* && "$lid" == *'"AppleClamshellCausesSleep" = Yes'* ]]
+}
+# macOS가 알리는 열 단계(libkern/OSThermalNotification.h). 2는 ProcessInfo의 serious, 3부터는 critical이다.
+# 열어 두고 쓸 때는 일이 많아도 2가 되므로 덮었을 때만 2에서 끈다.
+too_hot() {
+  local level
+  level=$(/usr/bin/notifyutil -g com.apple.system.thermalpressurelevel 2>/dev/null)
+  level=${level##* }
+  [[ "$level" =~ ^[0-9]+$ ]] || return 1
+  [ "$level" -ge 3 ] || { [ "$level" = 2 ] && [[ "$(/usr/sbin/ioreg -r -k AppleClamshellState -d 1)" == *'"AppleClamshellState" = Yes'* ]]; }
 }
 sleep_if_closed() {
   lid_closed || return 0
@@ -152,6 +162,7 @@ expired() {
   REASON=
   read -r span floor started 2>/dev/null < "$ACTIVE" || return 0
   [[ "$span" =~ ^[0-9]+$ && "$floor" =~ ^[0-9]+$ && "$started" =~ ^[0-9]+$ ]] || return 0
+  too_hot && { REASON=hot; return 0; }
   work_done && { REASON=done; return 0; }
   on_battery || return 1
   [[ "$(/usr/bin/pmset -g batt)" =~ ([0-9]+)% ]] && [ "${BASH_REMATCH[1]}" -le "$floor" ] && { REASON="battery $floor"; return 0; }
@@ -169,6 +180,7 @@ last_off() {
     battery) say "마지막으로 꺼진 이유: ${at}에 배터리 ${value}% 이하로 꺼짐" "Last turned off: ${at}, because the battery reached ${value}%." ;;
     time) value=$(say "$(( value / 3600 ))시간 $(( value % 3600 / 60 ))분" "$(( value / 3600 ))h $(( value % 3600 / 60 ))m")
       say "마지막으로 꺼진 이유: ${at}에 충전기를 뺀 지 ${value} 지나 꺼짐" "Last turned off: ${at}, ${value} after unplugging." ;;
+    hot) say "마지막으로 꺼진 이유: ${at}에 맥이 뜨거워 꺼짐" "Last turned off: ${at}, because your Mac got hot." ;;
     manual) say "마지막으로 꺼진 이유: ${at}에 직접 끔" "Last turned off: ${at}, by you." ;;
   esac
 }
@@ -179,6 +191,7 @@ tick() {
   if [ "$(flag)" = 1 ]; then
     local reason=$REASON
     set_flag 0 || return 1    # 실패하면 30초 뒤 다시 시도한다.
+    rm -f "$ACTIVE"           # 식거나 충전기를 꽂아도 이미 끈 것을 켜져 있다고 보지 않게 한다. 다시 켜면 새로 생긴다.
     record "$(date +%s) off ${reason:-unknown}"
     sleep_if_closed
   fi
@@ -247,7 +260,11 @@ on() {
   rm -f "$UNPLUGGED" "$UNTIL_DONE"
   echo "$secs $floor $(date +%s)" > "$ACTIVE.tmp" && mv "$ACTIVE.tmp" "$ACTIVE" || die "$(say "상태 파일을 쓰지 못했습니다." "Could not write the state file." "状態ファイルを書き込めませんでした。" "无法写入状态文件。")"
   track_power
-  if expired; then rm -f "$ACTIVE"; die "$(say "배터리가 이미 ${floor}% 이하라서 켜지 않았습니다." "Not turned on. The battery is already at or below ${floor}%." "バッテリーがすでに${floor}%以下のため、オンにしませんでした。" "电量已经不高于 ${floor}%，因此没有开启。")"; fi
+  if expired; then
+    rm -f "$ACTIVE"
+    [ "$REASON" = hot ] && die "$(say "맥이 뜨거워서 켜지 않았습니다. 식은 뒤 다시 켜세요." "Not turned on. Your Mac is too hot. Try again once it cools down." "Macが熱いため、オンにしませんでした。冷めてからもう一度お試しください。" "Mac 过热，因此未开启。请等它冷却后再试。")"
+    die "$(say "배터리가 이미 ${floor}% 이하라서 켜지 않았습니다." "Not turned on. The battery is already at or below ${floor}%." "バッテリーがすでに${floor}%以下のため、オンにしませんでした。" "电量已经不高于 ${floor}%，因此没有开启。")"
+  fi
   # 자동 꺼짐이 준비된 뒤에만 켠다.
   was=$(flag)
   load_agent || { rm -f "$ACTIVE" "$UNPLUGGED" "$UNTIL_DONE"; unload_agent; die "$(say "자동 꺼짐을 준비하지 못해 켜지 않았습니다." "Not turned on. Could not set up automatic turn-off." "自動オフを準備できないため、オンにしませんでした。" "无法设置自动关闭，因此没有开启。")"; }

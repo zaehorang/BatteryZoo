@@ -46,7 +46,11 @@ import SwiftUI
         if state == nil { return " " }
         if state == .unknown { return problem }
         if state == .off { return [lastOff, Text.ruleOff].compactMap(\.self).joined(separator: "\n") }
-        return switch rule {
+        return ruleOn + "\n" + Text.heat
+    }
+
+    private var ruleOn: String {
+        switch rule {
         case .charging: !untilDone ? Text.ruleCharging : sawWork ? Text.ruleWork : Text.ruleWaiting
         case .battery(let left, let floor): Text.ruleBattery(minutes: Int(max(0, left) / 60), floor: floor, untilDone: untilDone)
         }

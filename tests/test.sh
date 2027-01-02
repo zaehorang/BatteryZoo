@@ -43,15 +43,16 @@ echo "{ sec = $(cut -d' ' -f$n "$T/slept"), usec = 1 } Thu"
 M
 printf '#!/bin/bash\n[ "$1" = -axo ] && exec cat "$T/children"\ncat "$T/procs/$4" 2>/dev/null\n' > "$T/bin/ps"
 printf '#!/bin/bash\ncat "$T/open" 2>/dev/null\n' > "$T/bin/lsof"
+printf '#!/bin/bash\necho "$2 $(cat "$T/heat")"\n' > "$T/bin/notifyutil"
 chmod +x "$T/bin"/*
-sed -E "s#(/usr/bin|/usr/sbin|/bin)/(pmset|sudo|launchctl|osascript|ioreg|sleep|ps|lsof|sysctl)#$T/bin/\2#g" "$SRC" > "$S"
+sed -E "s#(/usr/bin|/usr/sbin|/bin)/(pmset|sudo|launchctl|osascript|ioreg|sleep|ps|lsof|sysctl|notifyutil)#$T/bin/\2#g" "$SRC" > "$S"
 if sed "s#$T/bin/##g" "$S" | grep -qE '(/usr/s?bin|/bin)/(pmset|sudo|launchctl|osascript|ps|lsof|sysctl) '; then echo "가짜로 바꾸지 못한 명령이 있습니다."; exit 1; fi
 
 fails=0
 ok() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fails=$((fails + 1)); fi; }
 reset() {
   rm -rf "$HOME"; mkdir "$HOME"; rm -rf "$T/loaded" "$T/log" "$T/admin" "$T/open" "$T/procs" "$T/refuse"; mkdir "$T/procs"; touch "$T/allowed"; : > "$T/children"
-  echo 0 > "$T/flag"; echo AC > "$T/power"; echo 80 > "$T/charge"; echo No > "$T/lid"; echo "1 2" > "$T/slept"
+  echo 0 > "$T/flag"; echo AC > "$T/power"; echo 0 > "$T/heat"; echo 80 > "$T/charge"; echo No > "$T/lid"; echo "1 2" > "$T/slept"
 }
 run() { out=$(/bin/bash "$S" "$@" 2>&1); code=$?; }
 tick() { /bin/bash "$STATE/keep-awake.sh" tick; }
@@ -84,6 +85,18 @@ run on
 ok "배터리가 이미 하한이면 켜지 않는다" '[ $code != 0 ] && ! on_now'
 last() { grep -v ' slept ' "$STATE/history" 2>/dev/null | tail -n 1 | cut -d' ' -f3-; }
 events() { cut -d' ' -f2 "$STATE/history" 2>/dev/null | tr '\n' ' '; }
+reset; run on; echo 2 > "$T/heat"; tick
+ok "열어 두면 조금 뜨거워도 켜져 있다" on_now
+echo Yes > "$T/lid"; tick
+ok "덮은 맥이 뜨거우면 끄고 재운다" '! on_now && [ "$(last)" = hot ] && grep -q sleepnow "$T/log" && [ ! -f "$STATE/active" ] && [ ! -f "$T/loaded" ]'
+reset; run on; echo 3 > "$T/heat"; tick; run status
+ok "많이 뜨거우면 열려 있어도 끈다" '! on_now && [[ "$out" == *"맥이 뜨거워 꺼짐"* ]]'
+run on
+ok "뜨거우면 켜지 않는다" '[ $code != 0 ] && ! on_now && [[ "$out" == "맥이 뜨거워서"* ]]'
+reset; run on; echo > "$T/heat"; tick
+ok "열을 읽지 못하면 켜진 채로 둔다" on_now
+echo Yes > "$T/lid"; echo 2 > "$T/heat"; printf '#!/bin/bash\necho 0 > "$T/heat"\n' > "$T/bin/sleep"; tick; printf '#!/bin/bash\n' > "$T/bin/sleep"
+ok "끄는 사이에 식어도 재우고 정리한다" '! on_now && grep -q sleepnow "$T/log" && [ ! -f "$T/loaded" ]'
 reset; run on; run off
 ok "직접 끄면 그렇게 적는다" '[ "$(last)" = manual ] && [[ "$out" == *"직접 끔"* ]]'
 run off

@@ -16,6 +16,8 @@ enum Text {
     static let ruleWork = t("작업이 끝나면 꺼집니다", "Turns off when work is done", "作業が終わるとオフになります", "任务完成后会关闭")
     static let ruleWaiting = t("아직 작업이 없습니다. 작업이 시작됐다가 끝나면 꺼집니다", "No work yet. Turns off after work starts and ends",
                                "まだ作業がありません。作業が始まり、終わるとオフになります", "目前没有任务。任务开始并完成后会关闭")
+    static let heat = t("뜨거워질 수 있으니 가방에 넣기 전에 꺼 주세요", "Can get hot. Turn off before putting it in a bag",
+                        "熱くなることがあるので、バッグに入れる前にオフにしてください", "可能会发热，放进包里之前请先关闭")
     static let ruleOff = t("맥을 덮으면 바로 잠듭니다", "Your Mac sleeps when you close it", "Macを閉じるとすぐにスリープします", "合上 Mac 后会立即睡眠")
     static let animal = t("동물", "Animal", "動物", "动物")
     static let untilDone = t("작업이 끝나면 끄기", "Turn off when work is done", "作業が終わったらオフ", "任务完成后关闭")
@@ -98,6 +100,7 @@ enum Text {
         case "done": return t("\(at)에 작업이 끝나 꺼짐", "Turned off because work was done (\(at))", "\(at)に作業が終わりオフ", "\(at) 任务完成后关闭")
         case "battery": return t("\(at)에 배터리 \(value)% 이하로 꺼짐", "Turned off at \(value)% battery (\(at))", "\(at)にバッテリー\(value)%でオフ", "\(at) 电量降至 \(value)% 时关闭")
         case "time": return t("\(at)에 충전기를 뺀 지 \(span) 지나 꺼짐", "Turned off \(span) after unplugging (\(at))", "\(at)に電源を外して\(span)たちオフ", "\(at) 拔掉电源 \(span)后关闭")
+        case "hot": return t("\(at)에 맥이 뜨거워 꺼짐", "Turned off because your Mac got hot (\(at))", "\(at)にMacが熱くなりオフ", "\(at) Mac 过热而关闭")
         case "manual": return t("\(at)에 직접 끔", "You turned it off (\(at))", "\(at)に手動でオフ", "\(at) 手动关闭")
         default: return nil
         }
@@ -131,6 +134,7 @@ enum Text {
         case "done": t("작업이 끝나 꺼짐", "Work was done", "作業が終わりオフ", "任务完成后关闭")
         case "battery": t("배터리 \(value)%에서 꺼짐", "Battery reached \(value)%", "バッテリー\(value)%でオフ", "电量降至 \(value)% 时关闭")
         case "time": t("충전기 뺀 지 \(span) 지나 꺼짐", "\(span) after unplugging", "電源を外して\(span)でオフ", "拔掉电源 \(span)后关闭")
+        case "hot": t("맥이 뜨거워 꺼짐", "Your Mac got hot", "Macが熱くなりオフ", "Mac 过热而关闭")
         case "manual": t("직접 끔", "You turned it off", "手動でオフ", "手动关闭")
         default: t("꺼진 이유 모름", "Unknown reason", "オフの理由は不明", "关闭原因不明")
         }

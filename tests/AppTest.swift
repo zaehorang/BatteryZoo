@@ -61,7 +61,7 @@ Task {
         app.setUntilDone(true); app.turnOn(); await settle()
         all += texts()
         ok("\(language): 켜졌을 때 상태를 읽는다", app.state == .on && app.model.untilDone)
-        for reason in ["manual", "done", "battery 20", "time 14400", "unknown"] {
+        for reason in ["manual", "done", "battery 20", "time 14400", "hot", "unknown"] {
             fake("history", "100 on\n200 slept 260\n400 off \(reason)\n410 slept 500\n"); app.render()
             let session = app.model.sessions[0]
             all += app.model.ruleText + Text.reason(session) + Text.period(session) + Text.sleeps(session).map(\.text).joined() + Text.day(session.start)
@@ -85,7 +85,7 @@ Task {
         ok("종료할 때 영어로 묻는다", alerts.count == 1 && alerts[0].contains(Text.quitTitle) && !alerts[0].contains { ("가"..."힣").contains($0) } && quits == 0)
         app.turnOff(); await settle()
         ok("영어로도 끌 수 있다", app.state == .off)
-        for reason in ["manual", "done", "battery 20", "time 14400"] {
+        for reason in ["manual", "done", "battery 20", "time 14400", "hot"] {
             fake("history", "1 on\n\(Date().timeIntervalSince1970) off \(reason)\n"); app.render()
             ok("영어로 꺼진 이유를 보여 준다: \(app.model.lastOff ?? "없음")", app.model.lastOff != nil && !app.model.ruleText.contains { ("가"..."힣").contains($0) })
         }
@@ -168,7 +168,7 @@ Task {
 
     app.turnOff(); await settle()
     ok("끄면 하품하며 잠든다", app.state == .off && app.animation != nil)
-    for (reason, words) in [("manual", "직접"), ("done", "작업이 끝나"), ("battery 20", "20%"), ("time 14400", "4시간")] {
+    for (reason, words) in [("manual", "직접"), ("done", "작업이 끝나"), ("battery 20", "20%"), ("time 14400", "4시간"), ("hot", "뜨거워")] {
         fake("history", "1 on\n\(Date().timeIntervalSince1970) off \(reason)\n"); app.render()
         ok("꺼진 이유를 보여 준다: \(app.model.lastOff ?? "없음")", app.model.ruleText.contains(words) && app.model.ruleText.hasSuffix(Text.ruleOff))
     }

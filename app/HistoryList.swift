@@ -59,6 +59,7 @@ struct HistoryList: View {
         case .off(_, "done", _): ("checkmark", hex(dark ? 0x3FA66B : 0x2E9E5B))
         case .off(_, "battery", _): ("battery.25percent", hex(0xD9822B))
         case .off(_, "time", _): ("powerplug.fill", hex(dark ? 0x5B8DD6 : 0x3D74C4))
+        case .off(_, "hot", _): ("thermometer.high", hex(dark ? 0xE0604F : 0xD0463A))
         case .off(_, "manual", _): ("power", hex(dark ? 0x6A7D99 : 0x536B8C))
         default: ("questionmark", gray)
         }
