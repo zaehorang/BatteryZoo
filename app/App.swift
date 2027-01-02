@@ -95,6 +95,17 @@ final class App: NSObject, NSApplicationDelegate {
         if state == .on { play(.turningOn) } else { showStill() }
     }
 
+    /// 앱을 다시 열지 않아도 바로 바뀐다. 전에 읽은 상태는 앞 언어로 적혀 있어서 새로 읽는다.
+    func pick(_ language: Language?) {
+        guard !busy else { return }
+        UserDefaults.standard.set(language?.rawValue, forKey: "language")
+        reading?.cancel()
+        reading = nil
+        status = nil
+        model.language = language
+        refresh()
+    }
+
     /// 상태를 뒤에서 읽고, 달라졌으면 화면에 반영한다.
     func refresh() {
         guard !busy, reading == nil else { return }

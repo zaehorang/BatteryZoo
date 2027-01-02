@@ -53,7 +53,7 @@ macOS 14 or later. Free and open source. [How to open it the first time](#instal
 2. The first time, macOS asks whether to open an app downloaded from the internet. Click **Open**. The app is notarized by Apple.
 3. Click the animal in the menu bar and switch on **Keep awake**. It asks for an administrator password the first time only.
 
-The app is in English, Korean, Japanese, and Simplified Chinese. It follows your Mac's language and uses English for any other language.
+The app is in English, Korean, Japanese, and Simplified Chinese. It follows your Mac's language and uses English for any other language. You can pick a different one under **Language** in Settings.
 
 If you would rather not trust the download, read the code and build it yourself with `app/build.sh`. You need Xcode 26 or later.
 

@@ -106,6 +106,20 @@ Task {
     ok("누르면 꺼지고 파일에 남는다", !app.model.whenHot && FileManager.default.fileExists(atPath: stateFolder + "hot-ok"))
     try! FileManager.default.removeItem(atPath: stateFolder + "hot-ok"); app.openSettings()
     ok("채팅에서 바꾼 값을 설정을 열 때 읽는다", app.model.whenHot)
+    click(y: 52 + 40 * 3 + 20); await wait(0.3)
+    ok("언어를 누르면 언어 화면으로 바뀌고, 처음에는 맥의 언어를 따른다", app.model.page == .language && app.model.language == nil)
+    for (row, choice, off) in [(2, Language.en, "Off"), (3, .ja, "オフ"), (4, .zh, "已关闭")] {
+        click(y: 52 + 40 * CGFloat(row) + 20); await app.reading?.value; await wait(0.2)
+        ok("\(choice.name): 누르면 바로 바뀌고 상태도 읽는다", language == choice && app.model.language == choice && app.state == .off && app.model.subtitle == off
+            && !texts().contains { ("가"..."힣").contains($0) } && app.model.page == .language)
+    }
+    ok("고른 언어가 남는다", UserDefaults.standard.string(forKey: "language") == "zh-Hans")
+    fake("slow", ""); app.refresh(); await wait(0.2); app.pick(.ko); try! FileManager.default.removeItem(atPath: stateFolder + "slow"); await wait(1.5)
+    ok("상태를 읽는 중에 바꿔도 앞 언어의 상태를 쓰지 않는다", app.state == .off && app.model.subtitle == "꺼짐" && app.item.button?.toolTip == "잠자기 방지: 꺼짐")
+    click(y: 52 + 20); await app.reading?.value; await wait(0.2)
+    ok("맥 설정 따르기로 돌아온다", app.model.language == nil && language == .ko && UserDefaults.standard.string(forKey: "language") == nil)
+    click(x: 22, y: 28); await wait(0.3)
+    ok("언어 화면에서 뒤로 가면 설정이다", app.model.page == .settings)
     click(x: 22, y: 28); await wait(0.3)
     ok("뒤로 돌아온다", app.model.page == .main && app.panel.frame.height == height)
     app.panel.cancelOperation(nil)

@@ -2,7 +2,7 @@
 import SwiftUI
 
 @Observable final class PanelModel {
-    enum Page { case main, settings, history }
+    enum Page { case main, settings, language, history }
     enum Rule { case charging, battery(secondsLeft: Double, floor: Int) }
 
     var isOpen = false
@@ -23,6 +23,7 @@ import SwiftUI
     var reduceMotion = false
     var whenHot = true          // 덮은 맥이 뜨거우면 끈다. 아주 뜨거우면 이 값과 상관없이 끈다.
     var openAtLogin = false
+    var language = chosenLanguage    // nil이면 맥의 언어를 따른다.
 
     var awake: Bool { state == .on || autoOffBroken }
 
@@ -69,9 +70,11 @@ struct PanelView: View {
             switch model.page {
             case .main: main(colors)
             case .settings: settings(colors)
+            case .language: languages(colors)
             case .history: history(colors)
             }
         }
+        .id(model.language)    // 언어를 바꾸면 모든 글을 새로 그린다.
         .frame(width: 320)
         .foregroundStyle(colors.text)
         .background(colors.background)
@@ -154,6 +157,17 @@ struct PanelView: View {
             }
             row(colors) { toggle(Text.whenHot, detail: Text.whenHotDetail(model.whenHot), colors, isOn: model.whenHot, set: app.setWhenHot) }
             row(colors) { toggle(Text.openAtLogin, colors, isOn: model.openAtLogin) { _ in app.toggleLogin() } }
+            row(colors) {
+                Button { model.page = .language } label: {
+                    HStack(spacing: 6) {
+                        label(Text.languageTitle, size: 13, line: wideLetters ? 19 : 17)
+                        Spacer()
+                        label(model.language?.name ?? Text.sameAsMac, size: 13, line: wideLetters ? 19 : 17).foregroundStyle(colors.small)
+                        Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(colors.small)
+                    }
+                    .frame(minHeight: 40).contentShape(.rect)
+                }
+            }
             row(colors) { action(Text.uninstall, app.uninstall).disabled(model.busy) }
             row(colors) { action(Text.quit, app.quit) }
         }
@@ -161,9 +175,34 @@ struct PanelView: View {
         .buttonStyle(Press())
     }
 
-    private func header(_ title: String) -> some View {
+    // MARK: 언어 화면
+
+    private func languages(_ colors: Colors) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            header(Text.languageTitle, back: .settings)
+            ForEach([nil] + Language.allCases, id: \.self) { choice in
+                let selected = choice == model.language
+                row(colors) {
+                    Button { app.pick(choice) } label: {
+                        HStack {
+                            label(choice?.name ?? Text.sameAsMac, size: 13, line: 19)
+                            Spacer()
+                            if selected { Image(systemName: "checkmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(colors.switchOn) }
+                        }
+                        .frame(minHeight: 40).contentShape(.rect)
+                    }
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+            .disabled(model.busy)
+        }
+        .padding(EdgeInsets(top: 12, leading: 16, bottom: 8, trailing: 16))
+        .buttonStyle(Press())
+    }
+
+    private func header(_ title: String, back: PanelModel.Page = .main) -> some View {
         HStack(spacing: 6) {
-            Button { model.page = .main } label: {
+            Button { model.page = back } label: {
                 Image(systemName: "chevron.left").font(.system(size: 14, weight: .semibold)).frame(width: 28, height: 28).contentShape(.rect)
             }
             .accessibilityLabel(Text.back)
