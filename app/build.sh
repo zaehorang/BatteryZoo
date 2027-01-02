@@ -2,7 +2,7 @@
 # build/의 앱과 내려받기용 zip을 만든다.
 # 사용법: build.sh           배포할 앱(인증서가 필요 없는 임시 서명)
 #         build.sh release   Developer ID 인증서와 notarytool 인증 정보가 있을 때만: 서명과 Apple 공증
-#         build.sh images    아이콘과 README 그림을 다시 그린다
+#         build.sh images    AppIcon.png로 아이콘을 만들고 README 그림을 다시 그린다
 set -euo pipefail
 NAME=BatteryZoo    # 앱 이름. 바꾸면 README와 Text.swift도 고친다.
 VERSION=0.1.1
@@ -16,8 +16,12 @@ mkdir -p "$OUT"
 if [ "$MODE" = images ]; then
   T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
   mkdir "$T/icon.iconset"
-  swiftc -swift-version 6 -default-isolation MainActor Text.swift Animal.swift Motion.swift make-images.swift -o "$T/make-images"
+  swiftc -swift-version 6 -default-isolation MainActor Text.swift History.swift Animal.swift Motion.swift make-images.swift -o "$T/make-images"
   (cd "$T" && ./make-images)
+  for SIZE in 16 32 128 256 512; do
+    sips -z $SIZE $SIZE AppIcon.png --out "$T/icon.iconset/icon_${SIZE}x$SIZE.png" >/dev/null
+    sips -z $((SIZE * 2)) $((SIZE * 2)) AppIcon.png --out "$T/icon.iconset/icon_${SIZE}x$SIZE@2x.png" >/dev/null
+  done
   iconutil -c icns "$T/icon.iconset" -o AppIcon.icns
   cp "$T/animals.gif" animals.gif
   exit

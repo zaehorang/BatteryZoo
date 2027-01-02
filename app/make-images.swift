@@ -1,32 +1,9 @@
-// 앱 아이콘(icon.iconset)과 README 그림(animals.gif)을 만든다. build.sh images가 실행한다.
+// README 그림(animals.gif)을 만든다. build.sh images가 실행한다.
 import AppKit
-
-func png(_ width: Int, _ height: Int, _ name: String, _ draw: () -> Void) {
-    let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8,
-                                  samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
-                                  bytesPerRow: 0, bitsPerPixel: 0)!
-    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
-    draw()
-    NSGraphicsContext.current?.flushGraphics()
-    try! bitmap.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: name))
-}
 
 @main enum Images {
     static func main() {
         let night = NSColor(srgbRed: 0.11, green: 0.12, blue: 0.2, alpha: 1)
-        for size in [16, 32, 128, 256, 512] {
-            for scale in [1, 2] {
-                let side = CGFloat(size * scale)
-                png(size * scale, size * scale, "icon.iconset/icon_\(size)x\(size)\(scale == 2 ? "@2x" : "").png") {
-                    let box = NSRect(x: 0, y: 0, width: side, height: side).insetBy(dx: side * 0.098, dy: side * 0.098)
-                    night.setFill()
-                    NSBezierPath(roundedRect: box, xRadius: side * 0.18, yRadius: side * 0.18).fill()
-                    let image = Animal.all[0].frame(.awake(energy: 1), at: 0, dark: true, size: side * 0.6)
-                    let inset = (side - image.size.width) / 2
-                    image.draw(in: NSRect(x: inset, y: inset, width: image.size.width, height: image.size.height))
-                }
-            }
-        }
         writeGIF(night)
     }
 
