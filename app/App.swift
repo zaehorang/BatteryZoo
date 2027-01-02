@@ -238,7 +238,7 @@ final class App: NSObject, NSApplicationDelegate {
             render()
             if state != .off {
                 switch ask(model.awake ? Text.quitTitle : Text.quitUnsureTitle,
-                           Text.quitDetail + (model.autoOffBroken ? "" : "\n\n\(model.ruleText)"),
+                           Text.quitDetail + (model.autoOffBroken ? "" : "\n\n\(model.rules.joined(separator: "\n"))"),
                            [Text.quitTurnOff, Text.quitKeepOn, Text.cancel]) {
                 case .alertFirstButtonReturn:
                     let result = await perform(["off"])

@@ -152,11 +152,14 @@ header .mac{padding-bottom:clamp(26px,4vw,48px)}
 .stage .mac{width:200px;margin:-13px auto 0}.stage .mac i{height:5px;border-radius:4px 4px 0 0;margin:0 3px}.stage .mac b{height:9px;margin-top:1px;border-radius:1px 1px 9px 9px}
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;width:100%}
 .stage .row{margin-top:14px;min-height:44px}
-.row strong{display:block;font-size:16px;line-height:1.35}
+.row strong{display:block;line-height:1.45}
+.stage strong{font-size:12px;font-weight:600;color:var(--label)}#sub{display:block;font-size:20px;font-weight:700;letter-spacing:-.02em;line-height:1.35}
+.panel{--label:#525a63;--hair:#14212e24}body[data-on=false] .panel{--label:#aebbd0;--hair:#eaf1fb2e}
 .panel .card{background:#fff;border-radius:14px;padding:10px 14px}
-.card strong{font-size:13px}.card small{font-size:12px;color:#5c636b}
+.card strong{font-size:13px}.card small,.choose .row{font-size:12px;color:#616871}.choose .row{padding:4px 6px 0}.choose strong{font-weight:600}.choose small{font-size:inherit}
 .card .sw{width:38px;height:22px}.card .sw:not(.on){background:#8b939c}.card .sw::after{width:16px;height:16px}.card .sw.on::after{transform:translateX(16px)}
-.panel .note{margin:0 6px;color:#565d66;font-size:12.5px}
+.panel .note{margin:12px 0 0;padding-top:10px;border-top:1px solid var(--hair);font-weight:600}
+.panel .hot{margin:0 6px;color:#a84300;font-size:12px;display:flex;gap:6px}.panel .hot svg{flex:none;margin-top:2px}body[data-on=false] .hot{display:none}
 .pick{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;margin-top:6px}
 .pick button{width:44px;height:44px;border-radius:11px;display:grid;place-items:center}
 .pick button[aria-pressed=true]{background:#ffe3cf}
@@ -307,10 +310,11 @@ footer .gap{margin-left:auto}
       <canvas id="big" aria-hidden="true"></canvas>
       <div class="mac" aria-hidden="true"><i></i><b></b></div>
       <button class="row" id="power2" role="switch" aria-checked="true"><span><strong><span lang="ko">잠자기 방지</span><span lang="en">Keep awake</span><span lang="ja">スリープ防止</span><span lang="zh-Hans">防止睡眠</span></strong><span id="sub"></span></span><span class="sw"></span></button>
+      <p class="note" id="note"></p>
     </div>
-    <p class="note" id="note"></p>
+    <p class="hot"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.300 9.300V3.700a1.700 1.700 0 0 1 3.400 0v5.600a3 3 0 1 1-3.400 0zM8 7v4.500"/></svg><span><span lang="ko">뜨거워질 수 있으니 가방에 넣기 전에 꺼 주세요</span><span lang="en">Can get hot. Turn off before putting it in a bag</span><span lang="ja">熱くなるので、バッグに入れる前に<span class="nb">オフにしてください</span></span><span lang="zh-Hans">可能会发热，放进包里之前请先关闭</span></span></p>
     <div class="card"><div class="row"><span><strong><span lang="ko">작업이 끝나면 끄기</span><span lang="en">Turn off when work is done</span><span lang="ja">作業が終わったらオフ</span><span lang="zh-Hans">任务完成后关闭</span></strong><small><span lang="ko">Claude Code와 Codex가 모두 3분 쉴 때</span><span lang="en">When Claude Code and Codex are both idle for 3 minutes</span><span lang="ja">Claude CodeとCodexが3分間アイドルなら</span><span lang="zh-Hans">Claude Code 和 Codex 均空闲 3 分钟时</span></small></span></div></div>
-    <div class="card"><div class="row"><strong><span lang="ko">동물</span><span lang="en">Animal</span><span lang="ja">動物</span><span lang="zh-Hans">动物</span></strong><small id="whoName"></small></div><div class="pick" id="pick"></div></div>
+    <div class="choose"><div class="row"><strong><span lang="ko">동물</span><span lang="en">Animal</span><span lang="ja">動物</span><span lang="zh-Hans">动物</span></strong><small id="whoName"></small></div><div class="pick" id="pick"></div></div>
   </div>
 </div></section>
 

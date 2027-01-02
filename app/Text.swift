@@ -16,13 +16,15 @@ nonisolated func t(_ ko: String, _ en: String, _ ja: String, _ zh: String) -> St
 }
 
 enum Text {
-    static var ruleCharging: String { t("충전 중에는 직접 끌 때까지 켜져 있습니다", "Plugged in, so it stays on until you turn it off",
+    static var ruleCharging: String { t("충전 중에는 직접 끌 때까지 켜져 있습니다", "Plugged in, so it stays on\nuntil you turn it off",
                                 "充電中は手動でオフにするまでオンのままです", "充电时会保持开启，直到手动关闭") }
     static var ruleWork: String { t("작업이 끝나면 꺼집니다", "Turns off when work is done", "作業が終わるとオフになります", "任务完成后会关闭") }
-    static var ruleWaiting: String { t("아직 작업이 없습니다. 작업이 시작됐다가 끝나면 꺼집니다", "No work yet. Turns off after work starts and ends",
-                               "まだ作業がありません。作業が始まり、終わるとオフになります", "目前没有任务。任务开始并完成后会关闭") }
+    static var ruleWaiting: [String] {
+        [t("아직 작업이 없습니다", "No work yet", "まだ作業がありません", "目前没有任务"),
+         t("작업이 시작됐다가 끝나면 꺼집니다", "Turns off after work starts and ends", "作業が始まり、終わるとオフになります", "任务开始并完成后会关闭")]
+    }
     static var heat: String { t("뜨거워질 수 있으니 가방에 넣기 전에 꺼 주세요", "Can get hot. Turn off before putting it in a bag",
-                        "熱くなるので、バッグに入れる前にオフにしてください", "可能会发热，放进包里之前请先关闭") }
+                        "熱くなるので、\nバッグに入れる前にオフにしてください", "可能会发热，放进包里之前请先关闭") }
     static var ruleOff: String { t("맥을 덮으면 바로 잠듭니다", "Your Mac sleeps when you close it", "Macを閉じるとすぐにスリープします", "合上 Mac 后会立即睡眠") }
     static var animal: String { t("동물", "Animal", "動物", "动物") }
     static var untilDone: String { t("작업이 끝나면 끄기", "Turn off when work is done", "作業が終わったらオフ", "任务完成后关闭") }
@@ -56,11 +58,13 @@ enum Text {
     static var unreadable: String { t("상태를 읽지 못했습니다.", "Could not read the status.", "状態を読み取れませんでした。", "无法读取状态。") }
     static var on: String { t("켜짐", "On", "オン", "已开启") }
     static var off: String { t("꺼짐", "Off", "オフ", "已关闭") }
-    static var onWithoutAutoOff: String { t("켜짐 · 자동 꺼짐 오류", "On · Automatic turn-off failed", "オン · 自動オフのエラー", "已开启 · 自动关闭出错") }
-    static var noAutoOff: String { t("자동으로 꺼지지 않으니 위 스위치로 꺼 주세요", "It won't turn off by itself. Use the switch above",
-                             "自動ではオフになりません。上のスイッチでオフにしてください", "不会自动关闭，请用上面的开关关闭") }
+    static var onWithoutAutoOff: String { t("켜짐 · 자동 꺼짐 오류", "On · Automatic turn‑off failed", "オン · 自動オフのエラー", "已开启 · 自动关闭出错") }
+    static var noAutoOff: String { t("자동으로 꺼지지 않으니 위 스위치로 꺼 주세요", "It won't turn off by itself.\nUse the switch above",
+                             "自動ではオフになりません。\n上のスイッチでオフにしてください", "不会自动关闭，请用上面的开关关闭") }
     static var attention: String { t("확인 필요", "Needs attention", "確認が必要です", "需要检查") }
     static var keepAwake: String { t("잠자기 방지", "Keep awake", "スリープ防止", "防止睡眠") }
+    static var behavior: String { t("동작", "Behavior", "動作", "行为") }
+    static var display: String { t("화면", "Display", "表示", "显示") }
     static var animate: String { t("동물 움직임", "Animate", "動物の動き", "动物动画") }
     static var openAtLoginFailed: String { t("로그인할 때 열기를 바꾸지 못했습니다", "Could not change Open at login", "「ログイン時に開く」を変更できませんでした", "无法更改“登录时打开”") }
     static var uninstallTitle: String { t("맥에 남긴 설정을 지울까요?", "Remove the settings left on this Mac?", "Macに残した設定を消去しますか？", "要移除留在这台 Mac 上的设置吗？") }
@@ -96,14 +100,15 @@ enum Text {
         return t("켠 지 \(time)", "On for \(time)", "オンにして\(time)", "已开启 \(time)")
     }
 
-    static func ruleBattery(minutes: Int, floor: Int, untilDone: Bool) -> String {
+    /// 남은 시간의 자릿수에 따라 줄 수가 바뀌면 패널 높이가 흔들리므로, 넘칠 수 있는 글은 줄바꿈 자리를 정해 둔다.
+    static func ruleBattery(minutes: Int, floor: Int, untilDone: Bool) -> [String] {
         let time = duration(minutes)
         if untilDone {
-            return t("작업이 끝나면 꺼집니다.\n늦어도 \(time) 뒤나 배터리 \(floor)% 이하에서 꺼집니다.", "Turns off when work is done.\nAt the latest, in \(time) or at \(floor)% battery.",
-                     "作業が終わるとオフになります。\n遅くとも\(time)後かバッテリー\(floor)%以下でオフ。", "任务完成后会关闭。\n最迟 \(time)后或电量降至 \(floor)% 时关闭。")
+            return [ruleWork, t("늦어도 \(time) 뒤나\n배터리 \(floor)% 이하에서 꺼집니다", "At the latest, in \(time) or at \(floor)% battery",
+                                "遅くとも\(time)後か\nバッテリー\(floor)%以下でオフ", "最迟 \(time)后或电量降至 \(floor)% 时关闭")]
         }
-        return t("\(time) 뒤 또는 배터리 \(floor)% 이하에서 꺼집니다", "Turns off in \(time) or at \(floor)% battery",
-                 "\(time)後かバッテリー\(floor)%以下でオフになります", "\(time)后或电量降至 \(floor)% 及以下时关闭")
+        return [t("\(time) 뒤 또는\n배터리 \(floor)% 이하에서 꺼집니다", "Turns off in \(time) or at \(floor)% battery",
+                  "\(time)後か\nバッテリー\(floor)%以下でオフになります", "\(time)后\n或电量降至 \(floor)% 及以下时关闭")]
     }
 
     static func lastOff(_ date: Date, reason: String, value: Int) -> String? {

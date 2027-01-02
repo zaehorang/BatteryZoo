@@ -35,8 +35,9 @@ func settle() async { await wait(0.2); while app.busy { await wait(0.05) } }
 func fake(_ name: String, _ text: String) { try! text.write(toFile: stateFolder + name, atomically: true, encoding: .utf8) }
 func pixels() -> Data? { app.item.button?.image?.tiffRepresentation }
 
+func rules() -> String { app.model.rules.joined(separator: " ") }
 func texts() -> String {
-    [app.model.subtitle, app.model.ruleText, app.item.button?.toolTip ?? "", Animal.all.map(\.name).joined()].joined(separator: " ")
+    [app.model.subtitle, rules(), app.item.button?.toolTip ?? "", Animal.all.map(\.name).joined()].joined(separator: " ")
 }
 
 // 알림창이 뜨면 기록하고 answer로 닫는다.
@@ -64,7 +65,7 @@ Task {
         for reason in ["manual", "done", "battery 20", "time 14400", "hot", "unknown"] {
             fake("history", "100 on\n200 slept 260\n400 off \(reason)\n410 slept 500\n"); app.render()
             let session = app.model.sessions[0]
-            all += app.model.ruleText + Text.reason(session) + Text.period(session) + Text.sleeps(session).map(\.text).joined() + Text.day(session.start)
+            all += rules() + Text.reason(session) + Text.period(session) + Text.sleeps(session).map(\.text).joined() + Text.day(session.start)
         }
         ok("\(language): 한글이 섞이지 않는다", !all.contains { ("가"..."힣").contains($0) })
         app.turnOff(); await settle()
@@ -87,7 +88,7 @@ Task {
         ok("영어로도 끌 수 있다", app.state == .off)
         for reason in ["manual", "done", "battery 20", "time 14400", "hot"] {
             fake("history", "1 on\n\(Date().timeIntervalSince1970) off \(reason)\n"); app.render()
-            ok("영어로 꺼진 이유를 보여 준다: \(app.model.lastOff ?? "없음")", app.model.lastOff != nil && !app.model.ruleText.contains { ("가"..."힣").contains($0) })
+            ok("영어로 꺼진 이유를 보여 준다: \(app.model.lastOff ?? "없음")", app.model.lastOff != nil && !rules().contains { ("가"..."힣").contains($0) })
         }
         UserDefaults.standard.removeObject(forKey: "untilDone")
         exit(fails == 0 ? 0 : 1)
@@ -102,21 +103,21 @@ Task {
     click(x: 60, y: height - 28); await wait(0.3)
     ok("설정 단추를 누르면 설정 화면으로 바뀐다", app.model.page == .settings && app.panel.frame.height < height)
     ok("뜨거우면 끄기는 켜진 채로 시작한다", app.model.whenHot)
-    click(x: 285, y: 12 + 32 + 8 + 40 + 20); await wait(0.3)
+    click(x: 285, y: 104); await wait(0.3)
     ok("누르면 꺼지고 파일에 남는다", !app.model.whenHot && FileManager.default.fileExists(atPath: stateFolder + "hot-ok"))
     try! FileManager.default.removeItem(atPath: stateFolder + "hot-ok"); app.openSettings()
     ok("채팅에서 바꾼 값을 설정을 열 때 읽는다", app.model.whenHot)
-    click(y: 52 + 40 * 3 + 20); await wait(0.3)
+    click(y: 276); await wait(0.3)
     ok("언어를 누르면 언어 화면으로 바뀌고, 처음에는 맥의 언어를 따른다", app.model.page == .language && app.model.language == nil)
     for (row, choice, off) in [(2, Language.en, "Off"), (3, .ja, "オフ"), (4, .zh, "已关闭")] {
-        click(y: 52 + 40 * CGFloat(row) + 20); await app.reading?.value; await wait(0.2)
+        click(y: 82 + 44 * CGFloat(row)); await app.reading?.value; await wait(0.2)
         ok("\(choice.name): 누르면 바로 바뀌고 상태도 읽는다", language == choice && app.model.language == choice && app.state == .off && app.model.subtitle == off
             && !texts().contains { ("가"..."힣").contains($0) } && app.model.page == .language)
     }
     ok("고른 언어가 남는다", UserDefaults.standard.string(forKey: "language") == "zh-Hans")
     fake("slow", ""); app.refresh(); await wait(0.2); app.pick(.ko); try! FileManager.default.removeItem(atPath: stateFolder + "slow"); await wait(1.5)
     ok("상태를 읽는 중에 바꿔도 앞 언어의 상태를 쓰지 않는다", app.state == .off && app.model.subtitle == "꺼짐" && app.item.button?.toolTip == "잠자기 방지: 꺼짐")
-    click(y: 52 + 20); await app.reading?.value; await wait(0.2)
+    click(y: 82); await app.reading?.value; await wait(0.2)
     ok("맥 설정 따르기로 돌아온다", app.model.language == nil && language == .ko && UserDefaults.standard.string(forKey: "language") == nil)
     click(x: 22, y: 28); await wait(0.3)
     ok("언어 화면에서 뒤로 가면 설정이다", app.model.page == .settings)
@@ -152,9 +153,9 @@ Task {
     ok("작업이 끝나면 끄기는 처음에 꺼져 있다", !app.model.untilDone)
     app.setUntilDone(true); await settle()
     ok("켜진 채로 고르면 바로 적용된다", app.model.untilDone && app.status!.contains(Text.untilDonePrefix))
-    ok("작업을 기다린다고 안내한다", app.model.ruleText.hasPrefix(Text.ruleWaiting))
+    ok("작업을 기다린다고 안내한다", app.model.rules == Text.ruleWaiting)
     fake("until-done", "1"); app.render()
-    ok("작업을 보면 끝날 때 꺼진다고 안내한다", app.model.ruleText.hasPrefix(Text.ruleWork))
+    ok("작업을 보면 끝날 때 꺼진다고 안내한다", app.model.rules == [Text.ruleWork])
     app.setUntilDone(false); await settle()
     ok("다시 누르면 풀린다", !app.model.untilDone && !app.status!.contains(Text.untilDonePrefix))
 
@@ -189,10 +190,10 @@ Task {
     ok("끄면 하품하며 잠든다", app.state == .off && app.animation != nil)
     for (reason, words) in [("manual", "직접"), ("done", "작업이 끝나"), ("battery 20", "20%"), ("time 14400", "4시간"), ("hot", "뜨거워")] {
         fake("history", "1 on\n\(Date().timeIntervalSince1970) off \(reason)\n"); app.render()
-        ok("꺼진 이유를 보여 준다: \(app.model.lastOff ?? "없음")", app.model.ruleText.contains(words) && app.model.ruleText.hasSuffix(Text.ruleOff))
+        ok("꺼진 이유를 보여 준다: \(app.model.lastOff ?? "없음")", rules().contains(words) && app.model.rules[0] == Text.ruleOff)
     }
     fake("history", "1 on\n\(Date().timeIntervalSince1970) off other\n"); app.render()
-    ok("모르는 이유는 보여 주지 않는다", app.model.ruleText == Text.ruleOff)
+    ok("모르는 이유는 보여 주지 않는다", app.model.rules == [Text.ruleOff])
 
     let log = "100 on\n200 slept 260\n200 slept 260\n깨진 줄\n400 off done\n410 slept 500\n600 slept 700\n1000 on\n2000 on\n"
     let read = Session.read(log, isOn: true)
@@ -228,7 +229,7 @@ Task {
     ok("읽던 옛 상태가 새 상태를 덮지 않는다", app.state == .on)
 
     fake("broken", ""); app.refresh(); await app.reading?.value
-    ok("자동 꺼짐이 고장 나면 깨어 있는 모습으로 알린다", app.state == .unknown && app.model.awake && app.model.subtitle == Text.onWithoutAutoOff && app.model.ruleText == Text.noAutoOff)
+    ok("자동 꺼짐이 고장 나면 깨어 있는 모습으로 알린다", app.state == .unknown && app.model.awake && app.model.subtitle == Text.onWithoutAutoOff && app.model.rules == [Text.noAutoOff])
     try! FileManager.default.removeItem(atPath: stateFolder + "broken"); app.refresh(); await app.reading?.value
     ok("다시 정상이면 오류 안내가 사라진다", app.state == .on && !app.model.autoOffBroken)
     app.status = "?"; app.render()

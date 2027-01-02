@@ -9,11 +9,13 @@ struct StageCard: View {
     var body: some View {
         let on = model.awake
         let sky = on ? hex(dark ? 0xE6EAEF : 0xFFFFFF) : hex(0x101A2B)
-        let ink = hex(on ? 0x14212E : 0xEAF1FB)
+        let ink = hex(on ? 0x14212E : 0xEAF1FB), small = hex(on ? 0x525A63 : 0xAEBBD0)
         VStack(spacing: 0) {
             bigAnimal(hex(on ? model.animal.day : model.animal.night)).frame(width: 124, height: 124).accessibilityHidden(true)
             laptop(body: hex(on ? 0x5D6F80 : 0x8797AD), lid: hex(on ? 0x3F4F5E : 0xB3C0D2)).padding(.top, -13)
-            power.padding(.top, 14)
+            power(small).padding(.top, 14)
+            ink.opacity(on ? 0.14 : 0.18).frame(height: 1).padding(.top, 12)
+            rule(small).padding(.top, 10)
         }
         .padding(EdgeInsets(top: 12, leading: 14, bottom: 14, trailing: 14))
         .foregroundStyle(ink)
@@ -30,16 +32,27 @@ struct StageCard: View {
     }
 
     // 확인이 필요한 상태는 켜져 있을 수 있으니, 누르면 끄도록 켜짐으로 보여 준다.
-    private var power: some View {
+    private func power(_ small: Color) -> some View {
         Toggle(isOn: Binding(get: { model.state == .on || model.state == .unknown },
                              set: { [app] in $0 ? app.turnOn() : app.turnOff() })) {
             VStack(alignment: .leading, spacing: 0) {
-                SwiftUI.Text(Text.keepAwake).font(.system(size: wideLetters ? 16 : 17, weight: .bold)).kerning(wideLetters ? -0.32 : -0.17).frame(height: 22)
-                label(model.subtitle, size: 13, line: wideLetters ? 19 : 17, weight: .medium)
+                label(Text.keepAwake, size: 12, line: wideLetters ? 18 : 16, weight: .semibold).foregroundStyle(small)
+                label(model.subtitle, size: language == .ja ? 19 : 20, line: language == .ja ? 26 : 27, weight: .bold).kerning(-0.4).lineLimit(2)
             }
         }
         .toggleStyle(Switch(onColor: hex(0xFF7A1A), offColor: hex(0x56688A), size: CGSize(width: 52, height: 30), dims: false))
         .disabled(model.busy || model.state == nil)
+    }
+
+    /// 언제 꺼지는지. 첫 줄이 중심이고 둘째 줄은 덧붙이는 말이다.
+    private func rule(_ small: Color) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            ForEach(Array(model.rules.enumerated()), id: \.offset) { i, text in
+                if i == 0 { label(text, size: 13, line: wideLetters ? 19 : 17, weight: .semibold) }
+                else { label(text, size: 12, line: wideLetters ? 18 : 16).foregroundStyle(small) }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func laptop(body: Color, lid: Color) -> some View {

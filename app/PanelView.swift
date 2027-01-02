@@ -44,16 +44,16 @@ import SwiftUI
         }
     }
 
-    var ruleText: String {
-        if state == nil { return " " }
-        if state == .unknown { return problem }
-        if state == .off { return [lastOff, Text.ruleOff].compactMap(\.self).joined(separator: "\n") }
-        return ruleOn + "\n" + Text.heat
-    }
-
-    private var ruleOn: String {
-        switch rule {
-        case .charging: !untilDone ? Text.ruleCharging : sawWork ? Text.ruleWork : Text.ruleWaiting
+    /// 언제 꺼지는지. 둘째 줄은 없을 수 있다.
+    var rules: [String] {
+        switch state {
+        case nil: return [" "]    // 읽는 동안에도 자리를 지킨다.
+        case .unknown: return [problem]
+        case .off: return [Text.ruleOff, lastOff].compactMap(\.self)
+        case .on: break
+        }
+        return switch rule {
+        case .charging: !untilDone ? [Text.ruleCharging] : sawWork ? [Text.ruleWork] : Text.ruleWaiting
         case .battery(let left, let floor): Text.ruleBattery(minutes: Int(max(0, left) / 60), floor: floor, untilDone: untilDone)
         }
     }
@@ -88,7 +88,13 @@ struct PanelView: View {
     private func main(_ colors: Colors) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             StageCard(app: app, model: model, dark: scheme == .dark)
-            label(model.ruleText, size: 12, line: wideLetters ? 18 : 16).foregroundStyle(colors.note).padding(.horizontal, 6)
+            if model.state == .on {
+                HStack(alignment: .top, spacing: 6) {
+                    Image(systemName: "thermometer.medium").font(.system(size: 14)).frame(width: 14, height: wideLetters ? 18 : 16).accessibilityHidden(true)
+                    label(Text.heat, size: 12, line: wideLetters ? 18 : 16)
+                }
+                .foregroundStyle(colors.heat).padding(.horizontal, 6)
+            }
             toggle(Text.untilDone, detail: Text.untilDoneDetail, bold: true, colors, isOn: model.untilDone, set: app.setUntilDone)
                 .disabled(model.busy || model.state == nil || model.state == .unknown)
                 .padding(EdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14))
@@ -99,6 +105,7 @@ struct PanelView: View {
                 Spacer()
                 link(Text.history, "clock.arrow.circlepath") { model.page = .history }
             }
+            .foregroundStyle(colors.small)
         }
         .padding(12)
         .buttonStyle(Press())
@@ -110,26 +117,25 @@ struct PanelView: View {
                 Image(systemName: symbol).font(.system(size: 14, weight: .medium)).frame(width: 16)
                 label(title, size: 13, line: wideLetters ? 19 : 17)
             }
-            .padding(.horizontal, 8).frame(height: 32).contentShape(.rect)
+            .padding(.horizontal, 8).frame(height: 30).contentShape(.rect)
         }
     }
 
     private func animals(_ colors: Colors) -> some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 6) {
             HStack {
-                label(Text.animal, size: 13, line: wideLetters ? 19 : 17, weight: .semibold)
+                label(Text.animal, size: 12, line: wideLetters ? 18 : 16, weight: .semibold)
                 Spacer()
-                label(model.animal.name, size: 13, line: wideLetters ? 19 : 17).foregroundStyle(colors.small)
+                label(model.animal.name, size: 12, line: wideLetters ? 18 : 16)
             }
-            .padding(.horizontal, 4)
+            .foregroundStyle(colors.small).padding(.horizontal, 6)
             VStack(spacing: 4) {
                 HStack(spacing: 4) { ForEach(Animal.all.prefix(6), id: \.id) { small($0, colors) } }
                 HStack(spacing: 4) { ForEach(Animal.all.dropFirst(6), id: \.id) { small($0, colors) } }
             }
             .frame(maxWidth: .infinity)
         }
-        .padding(EdgeInsets(top: 10, leading: 10, bottom: 12, trailing: 10))
-        .background(colors.card, in: .rect(cornerRadius: 14))
+        .padding(.top, 4)
     }
 
     private func small(_ animal: Animal, _ colors: Colors) -> some View {
@@ -148,56 +154,78 @@ struct PanelView: View {
     // MARK: 설정 화면
 
     private func settings(_ colors: Colors) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 14) {
             header(Text.settings)
-            row(colors) {
-                toggle(Text.animate, detail: model.reduceMotion ? Text.reduceMotionNote : nil, colors,
-                       isOn: !model.motionOff && !model.reduceMotion) { _ in app.toggleMotion() }
-                    .disabled(model.reduceMotion)
+            group(Text.behavior, colors) {
+                row(colors, first: true) { toggle(Text.whenHot, detail: Text.whenHotDetail(model.whenHot), colors, isOn: model.whenHot, set: app.setWhenHot).padding(.vertical, 6) }
+                row(colors) { toggle(Text.openAtLogin, colors, isOn: model.openAtLogin) { _ in app.toggleLogin() } }
             }
-            row(colors) { toggle(Text.whenHot, detail: Text.whenHotDetail(model.whenHot), colors, isOn: model.whenHot, set: app.setWhenHot) }
-            row(colors) { toggle(Text.openAtLogin, colors, isOn: model.openAtLogin) { _ in app.toggleLogin() } }
-            row(colors) {
-                Button { model.page = .language } label: {
-                    HStack(spacing: 6) {
-                        label(Text.languageTitle, size: 13, line: wideLetters ? 19 : 17)
-                        Spacer()
-                        label(model.language?.name ?? Text.sameAsMac, size: 13, line: wideLetters ? 19 : 17).foregroundStyle(colors.small)
-                        Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(colors.small)
+            group(Text.display, colors) {
+                row(colors, first: true) {
+                    toggle(Text.animate, detail: model.reduceMotion ? Text.reduceMotionNote : nil, colors,
+                           isOn: !model.motionOff && !model.reduceMotion) { _ in app.toggleMotion() }
+                        .padding(.vertical, 6).disabled(model.reduceMotion)
+                }
+                row(colors) {
+                    Button { model.page = .language } label: {
+                        HStack(spacing: 6) {
+                            label(Text.languageTitle, size: 13, line: wideLetters ? 19 : 17)
+                            Spacer()
+                            label(model.language?.name ?? Text.sameAsMac, size: 13, line: wideLetters ? 19 : 17).foregroundStyle(colors.small)
+                            Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(colors.small)
+                        }
+                        .frame(minHeight: 44).contentShape(.rect)
                     }
-                    .frame(minHeight: 40).contentShape(.rect)
                 }
             }
-            row(colors) { action(Text.uninstall, app.uninstall).disabled(model.busy) }
-            row(colors) { action(Text.quit, app.quit) }
+            group(nil, colors) {
+                row(colors, first: true) { action(Text.uninstall, app.uninstall).disabled(model.busy) }
+                row(colors) { action(Text.quit, app.quit) }
+            }
         }
-        .padding(EdgeInsets(top: 12, leading: 16, bottom: 8, trailing: 16))
+        .padding(12)
         .buttonStyle(Press())
     }
 
     // MARK: 언어 화면
 
     private func languages(_ colors: Colors) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 14) {
             header(Text.languageTitle, back: .settings)
-            ForEach([nil] + Language.allCases, id: \.self) { choice in
-                let selected = choice == model.language
-                row(colors) {
-                    Button { app.pick(choice) } label: {
-                        HStack {
-                            label(choice?.name ?? Text.sameAsMac, size: 13, line: 19)
-                            Spacer()
-                            if selected { Image(systemName: "checkmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(colors.switchOn) }
+            group(nil, colors) {
+                ForEach([nil] + Language.allCases, id: \.self) { choice in
+                    let selected = choice == model.language
+                    row(colors, first: choice == nil) {
+                        Button { app.pick(choice) } label: {
+                            HStack {
+                                label(choice?.name ?? Text.sameAsMac, size: 13, line: 19)
+                                Spacer()
+                                if selected { Image(systemName: "checkmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(colors.switchOn) }
+                            }
+                            .frame(minHeight: 44).contentShape(.rect)
                         }
-                        .frame(minHeight: 40).contentShape(.rect)
+                        .accessibilityAddTraits(selected ? .isSelected : [])
                     }
-                    .accessibilityAddTraits(selected ? .isSelected : [])
                 }
+                .disabled(model.busy)
             }
-            .disabled(model.busy)
         }
-        .padding(EdgeInsets(top: 12, leading: 16, bottom: 8, trailing: 16))
+        .padding(12)
         .buttonStyle(Press())
+    }
+
+    private func group(_ title: String?, _ colors: Colors, @ViewBuilder _ rows: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let title {
+                label(title, size: 12, line: 16, weight: .semibold).foregroundStyle(colors.small).padding(.horizontal, 6).accessibilityAddTraits(.isHeader)
+            }
+            VStack(spacing: 0, content: rows).padding(.horizontal, 14).padding(.vertical, 2).background(colors.card, in: .rect(cornerRadius: 14))
+        }
+    }
+
+    private func row(_ colors: Colors, first: Bool = false, @ViewBuilder _ content: () -> some View) -> some View {
+        content().frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .overlay(alignment: .top) { if !first { colors.cardLine.frame(height: 1) } }
     }
 
     private func header(_ title: String, back: PanelModel.Page = .main) -> some View {
@@ -206,20 +234,20 @@ struct PanelView: View {
                 Image(systemName: "chevron.left").font(.system(size: 14, weight: .semibold)).frame(width: 28, height: 28).contentShape(.rect)
             }
             .accessibilityLabel(Text.back)
-            .padding(.leading, -8)
+            .padding(.leading, -4)
             SwiftUI.Text(title).font(.system(size: 17, weight: .semibold)).accessibilityAddTraits(.isHeader)
         }
         .frame(height: 32)
-        .padding(.bottom, 8)
     }
 
     // MARK: 기록 화면
 
     private func history(_ colors: Colors) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            header(Text.history)
+            header(Text.history).padding(.leading, -4).padding(.bottom, 8)
             if model.sessions.isEmpty {
-                row(colors) { label(Text.noHistory, size: 13, line: wideLetters ? 19 : 17).foregroundStyle(colors.small).frame(maxWidth: .infinity, alignment: .leading) }
+                label(Text.noHistory, size: 13, line: wideLetters ? 19 : 17).foregroundStyle(colors.small)
+                    .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading).overlay(alignment: .top) { colors.line.frame(height: 1) }
             } else {
                 ScrollView {
                     HistoryList(sessions: model.sessions, dark: scheme == .dark)
@@ -231,13 +259,9 @@ struct PanelView: View {
         .buttonStyle(Press())
     }
 
-    private func row(_ colors: Colors, @ViewBuilder _ content: () -> some View) -> some View {
-        content().frame(minHeight: 40).overlay(alignment: .top) { colors.line.frame(height: 1) }
-    }
-
     private func action(_ title: String, _ run: @escaping () -> Void) -> some View {
         Button(action: run) {
-            label(title, size: 13, line: wideLetters ? 19 : 17).frame(maxWidth: .infinity, minHeight: 40, alignment: .leading).contentShape(.rect)
+            label(title, size: 13, line: wideLetters ? 19 : 17).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(.rect)
         }
     }
 
@@ -318,12 +342,13 @@ private struct Colors {
     var background: Color { hex(dark ? 0x1F2226 : 0xECEEF1) }
     var card: Color { hex(dark ? 0x2E3238 : 0xFFFFFF) }
     var text: Color { hex(dark ? 0xF2F3F5 : 0x1D1D1F) }
-    var small: Color { hex(dark ? 0xA4ACB6 : 0x656C75) }
-    var note: Color { hex(dark ? 0xB3BAC3 : 0x565D66) }
+    var small: Color { hex(dark ? 0xA9B1BB : 0x616871) }
+    var heat: Color { hex(dark ? 0xFF9F5A : 0xA84300) }
     var switchOn: Color { hex(0xFF7A1A) }
     var switchOff: Color { hex(dark ? 0x5B626C : 0xC3C8CE) }
     var selected: Color { hex(dark ? 0x5A3823 : 0xFFE3CF) }
     var line: Color { hex(dark ? 0x3A3F46 : 0xD4D8DD) }
+    var cardLine: Color { hex(dark ? 0x3F454D : 0xE4E7EB) }
     var border: Color { dark ? .white.opacity(0.14) : .black.opacity(0.12) }
 }
 
