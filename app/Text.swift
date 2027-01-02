@@ -28,6 +28,11 @@ enum Text {
     static let noHistory = t("아직 기록이 없습니다", "No history yet", "まだ履歴がありません", "还没有记录")
     static let back = t("뒤로", "Back", "戻る", "返回")
     static let reduceMotionNote = t("macOS의 동작 줄이기가 켜져 있습니다", "Reduce Motion is on in macOS", "macOSの「視差効果を減らす」がオンです", "macOS 的“减弱动态效果”已打开")
+    static let whenHot = t("뜨거우면 끄기", "Turn off when hot", "熱くなったらオフ", "过热时关闭")
+    static func whenHotDetail(_ on: Bool) -> String {
+        on ? t("덮은 맥이 뜨거워지면 꺼집니다", "Turns off if it gets hot with the lid closed", "閉じたMacが熱くなるとオフになります", "合上的 Mac 变热时关闭")
+            : t("아주 뜨거울 때만 꺼집니다", "Turns off only if it gets very hot", "とても熱くなったときだけオフになります", "仅在非常热时关闭")
+    }
     static let openAtLogin = t("로그인할 때 열기", "Open at login", "ログイン時に開く", "登录时打开")
     static let uninstall = t("앱 제거하기 전 설정 지우기…", "Remove settings before uninstalling…", "アプリを削除する前に設定を消去…", "卸载前移除设置…")
     static let quit = t("BatteryZoo 종료", "Quit BatteryZoo", "BatteryZooを終了", "退出 BatteryZoo")

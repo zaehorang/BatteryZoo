@@ -14,6 +14,7 @@ description: 맥북을 덮어도 에이전트 작업이 멈추지 않게 켜고 
 | turn on, 켜 줘 | `scripts/keep-awake.sh on` (충전 중이면 계속, 충전기를 빼면 4시간 또는 배터리 20%까지) |
 | 배터리로도 8시간, 30%까지 켜 줘 | `scripts/keep-awake.sh on 8h 30` |
 | 작업이 끝나면 꺼 줘 | 꺼져 있으면 `scripts/keep-awake.sh on --until-done`, 이미 켜져 있으면 `scripts/keep-awake.sh until-done` (취소는 `until-done off`) |
+| 뜨거워도 끄지 마 | `scripts/keep-awake.sh when-hot off` (되돌리기는 `when-hot on`) |
 | turn off, 꺼 줘 | `scripts/keep-awake.sh off` |
 | 켜져 있어? | `scripts/keep-awake.sh status` |
 | 암호 없이 켜는 허용을 없애 줘 | `scripts/keep-awake.sh uninstall` |
@@ -28,7 +29,7 @@ description: 맥북을 덮어도 에이전트 작업이 멈추지 않게 켜고 
 - `status`에서 켠 지 12시간이 넘었으면 꺼도 되는지 사용자에게 묻는다. 답을 받기 전에는 끄지 않는다. 계속 켜 두겠다고 하면 `on`을 다시 실행해 켠 시각을 새로 잡는다.
 - 스크립트는 맥의 언어에 따라 한국어나 영어로 출력한다. 사용자가 쓰는 언어로 상태를 그대로 전한다. "주의"나 "Warning"이 나오면 `off`를 실행한다.
 - 외장 모니터 없이 덮은 상태에서 끄면 맥이 바로 잠든다. 원격으로 끌 때는 연결이 끊긴다고 먼저 알린다.
-- 켠 채로 가방에 넣지 말라고 알린다. 덮은 맥이 뜨거워지면 저절로 꺼지지만, 뜨거워진 뒤에 꺼지는 것이라 가방에 넣어도 된다는 뜻은 아니다. "맥이 뜨거워서 켜지 않았습니다"(영어로는 "Your Mac is too hot")가 나오면 그대로 전하고 다시 켜지 않는다.
+- 켠 채로 가방에 넣지 말라고 알린다. 덮은 맥이 뜨거워지면 저절로 꺼지지만, 뜨거워진 뒤에 꺼지는 것이라 가방에 넣어도 된다는 뜻은 아니다. `when-hot off`로 바꿔도 아주 뜨거우면 꺼진다고 알린다. "맥이 뜨거워서 켜지 않았습니다"(영어로는 "Your Mac is too hot")가 나오면 그대로 전하고 다시 켜지 않는다.
 
 ## 비상시
 

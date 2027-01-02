@@ -101,6 +101,11 @@ Task {
     let height = app.panel.frame.height
     click(x: 60, y: height - 28); await wait(0.3)
     ok("설정 단추를 누르면 설정 화면으로 바뀐다", app.model.page == .settings && app.panel.frame.height < height)
+    ok("뜨거우면 끄기는 켜진 채로 시작한다", app.model.whenHot)
+    click(x: 285, y: 12 + 32 + 8 + 40 + 20); await wait(0.3)
+    ok("누르면 꺼지고 파일에 남는다", !app.model.whenHot && FileManager.default.fileExists(atPath: stateFolder + "hot-ok"))
+    try! FileManager.default.removeItem(atPath: stateFolder + "hot-ok"); app.openSettings()
+    ok("채팅에서 바꾼 값을 설정을 열 때 읽는다", app.model.whenHot)
     click(x: 22, y: 28); await wait(0.3)
     ok("뒤로 돌아온다", app.model.page == .main && app.panel.frame.height == height)
     app.panel.cancelOperation(nil)

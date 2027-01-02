@@ -3,13 +3,14 @@
 # 충전 중에는 끌 때까지 켜 두고, 충전기를 빼면 정한 시간 뒤나 배터리 하한에서 끈다.
 # 원하면 Claude Code와 Codex의 작업이 모두 끝났을 때도 끈다.
 # 켜 둔 동안에는 macOS가 뜨거워진 맥을 재우지 못하므로, 뜨거워지면 직접 끈다.
-# 사용법: keep-awake.sh on [4h|30m] [배터리 하한%] [--until-done] | until-done [off] | off | status | setup | uninstall
+# 사용법: keep-awake.sh on [4h|30m] [배터리 하한%] [--until-done] | until-done [off] | when-hot on|off | off | status | setup | uninstall
 set -u
 LABEL=local.keep-awake
 STATE="$HOME/.local/state/keep-awake"
 ACTIVE="$STATE/active"    # "배터리로 버틸 시간(초) 배터리하한 켠시각(epoch)"
 UNPLUGGED="$STATE/unplugged"    # 충전기를 뺀 시각(epoch). 충전 중에는 없다.
 UNTIL_DONE="$STATE/until-done"    # 있으면 작업이 끝날 때 끈다. 작업을 마지막으로 본 시각(epoch), 아직 못 봤으면 빈 파일.
+HOT_OK="$STATE/hot-ok"    # 있으면 "뜨거우면 끄기"를 꺼 둔 것이다. 아주 뜨거울 때만 끈다.
 # 한 줄에 하나씩 "시각(epoch) on", "시각 off 이유 값", "잠든시각 slept 깬시각"을 적는다.
 # 이유는 done, battery(하한%), time(초), manual, hot, unknown. 밖에서 끄면 off 줄이 없다.
 HISTORY="$STATE/history"
@@ -76,13 +77,13 @@ lid_closed() {
   [[ "$lid" == *'"AppleClamshellState" = Yes'* && "$lid" == *'"AppleClamshellCausesSleep" = Yes'* ]]
 }
 # macOS가 알리는 열 단계(libkern/OSThermalNotification.h). 3은 ProcessInfo의 serious, 4는 critical이다.
-# 열어 두고 쓸 때는 일이 많아도 3이 될 수 있어 덮었을 때만 3에서 끈다.
+# 열어 두고 쓸 때는 일이 많아도 3이 될 수 있어 덮었을 때만 3에서 끈다. 4에서는 늘 끈다.
 too_hot() {
   local level
   level=$(/usr/bin/notifyutil -g com.apple.system.thermalpressurelevel 2>/dev/null)
   level=${level##* }
   [[ "$level" =~ ^[0-9]+$ ]] || return 1
-  [ "$level" -ge 4 ] || { [ "$level" = 3 ] && [[ "$(/usr/sbin/ioreg -r -k AppleClamshellState -d 1)" == *'"AppleClamshellState" = Yes'* ]]; }
+  [ "$level" -ge 4 ] || { [ "$level" = 3 ] && [ ! -f "$HOT_OK" ] && [[ "$(/usr/sbin/ioreg -r -k AppleClamshellState -d 1)" == *'"AppleClamshellState" = Yes'* ]]; }
 }
 sleep_if_closed() {
   lid_closed || return 0
@@ -223,6 +224,7 @@ status() {
     elif [ -f "$UNTIL_DONE" ]; then
       say "작업이 끝나면 끄기: 작업이 시작되기를 기다립니다." "Off when work ends: Waiting for work to start."
     fi
+    [ -f "$HOT_OK" ] && when_hot_line
     limit=$(( ($(date +%s) - started) / 3600 )) since=$(date -r "$started" '+%m/%d %H:%M')
     say "켠 지 ${limit}시간 (${since}부터)" "On for ${limit}h (since ${since})"
   elif [ "$(flag)" = 1 ]; then
@@ -233,6 +235,20 @@ status() {
     last_off
   fi
   /usr/bin/pmset -g batt | sed -n '1p;2p'
+}
+
+when_hot_line() {
+  if [ -f "$HOT_OK" ]; then say "뜨거우면 끄기: 꺼 두었습니다. 아주 뜨거울 때만 꺼집니다." "Turn off when hot: Off. Turns off only if the Mac gets very hot."
+  else say "뜨거우면 끄기: 켜 두었습니다. 덮은 맥이 뜨거워지면 꺼집니다." "Turn off when hot: On. Turns off if the Mac gets hot with the lid closed."; fi
+}
+
+when_hot() {
+  case "${1:-}" in
+    on) rm -f "$HOT_OK" ;;
+    off) mkdir -p "$STATE" && : > "$HOT_OK" ;;
+    *) die "$(say "when-hot on 또는 when-hot off로 적으세요." "Use when-hot on or when-hot off.")" ;;
+  esac || die "$(say "바꾸지 못했습니다." "Could not change it.")"
+  when_hot_line
 }
 
 until_done() {
@@ -322,6 +338,7 @@ uninstall() {
 case "${1:-status}" in
   on) shift; on "$@" ;;
   until-done) shift; until_done "$@" ;;
+  when-hot) shift; when_hot "$@" ;;
   off|status|setup|uninstall|tick) "$1" ;;
-  *) die "$(say "사용법:" "Usage:") keep-awake.sh on [4h|30m] [$(say "배터리 하한" "battery floor")%] [--until-done] | until-done [off] | off | status | setup | uninstall" ;;
+  *) die "$(say "사용법:" "Usage:") keep-awake.sh on [4h|30m] [$(say "배터리 하한" "battery floor")%] [--until-done] | until-done [off] | when-hot on|off | off | status | setup | uninstall" ;;
 esac

@@ -5,7 +5,7 @@
 #         build.sh images    AppIcon.png로 아이콘을 만들고 README 그림을 다시 그린다
 set -euo pipefail
 NAME=BatteryZoo    # 앱 이름. 바꾸면 README와 Text.swift도 고친다.
-VERSION=0.1.1
+VERSION=0.1.2
 TEAM=LYC8XX4ZNC    # 공증에 쓰는 Apple 개발자 팀
 cd "$(dirname "$0")"
 OUT="$(cd .. && pwd)/build"

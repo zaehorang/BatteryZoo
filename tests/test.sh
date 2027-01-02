@@ -95,6 +95,16 @@ reset; run on; echo 4 > "$T/heat"; tick; run status
 ok "많이 뜨거우면 열려 있어도 끈다" '! on_now && [[ "$out" == *"맥이 뜨거워 꺼짐"* ]]'
 run on
 ok "뜨거우면 켜지 않는다" '[ $code != 0 ] && ! on_now && [[ "$out" == "맥이 뜨거워서"* ]]'
+reset; run when-hot off; run on; echo Yes > "$T/lid"; echo 3 > "$T/heat"; tick; run status
+ok "뜨거우면 끄기를 끄면 덮은 맥이 뜨거워도 켜져 있다" 'on_now && [[ "$out" == 켜짐:*"뜨거우면 끄기: 꺼 두었습니다"* ]]'
+echo 4 > "$T/heat"; tick
+ok "그래도 아주 뜨거우면 끈다" '! on_now && [ "$(last)" = hot ]'
+echo 0 > "$T/heat"; run on; run off
+ok "다시 켜고 꺼도 고른 값이 남는다" '[ -f "$STATE/hot-ok" ]'
+run when-hot on; run on; echo 3 > "$T/heat"; tick
+ok "뜨거우면 끄기를 다시 켜면 덮은 맥이 뜨거울 때 끈다" '! on_now'
+run when-hot maybe
+ok "잘못 적으면 바꾸지 않는다" '[ $code != 0 ] && [ ! -f "$STATE/hot-ok" ]'
 reset; run on; echo > "$T/heat"; tick
 ok "열을 읽지 못하면 켜진 채로 둔다" on_now
 echo Yes > "$T/lid"; echo 3 > "$T/heat"; printf '#!/bin/bash\necho 0 > "$T/heat"\n' > "$T/bin/sleep"; tick; printf '#!/bin/bash\n' > "$T/bin/sleep"

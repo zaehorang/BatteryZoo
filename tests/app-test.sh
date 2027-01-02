@@ -14,6 +14,7 @@ case "$1" in
   on) [ -f "$S/allowed" ] || { echo "setup을 먼저 실행하세요."; exit 3; }
       echo "14400 20 $(date +%s)" > "$S/active"; echo "$(date +%s) on" >> "$S/history"; rm -f "$S/until-done"; [ "${2:-}" = --until-done ] && touch "$S/until-done" ;;
   until-done) if [ "${2:-}" = off ]; then rm -f "$S/until-done"; else touch "$S/until-done"; fi ;;
+  when-hot) if [ "$2" = off ]; then touch "$S/hot-ok"; else rm -f "$S/hot-ok"; fi; exit ;;
   off) [ -f "$S/stuck" ] && { echo "실패"; exit 1; }; rm -f "$S/active" "$S/until-done"; echo "$(date +%s) off manual" >> "$S/history" ;;
 esac
 ACTIVE=; [ -f "$S/active" ] && ACTIVE=1

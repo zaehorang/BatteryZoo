@@ -21,6 +21,7 @@ import SwiftUI
     var sessions: [Session] = []    // 켜고 끈 기록. 최근 것이 먼저다.
     var motionOff = false
     var reduceMotion = false
+    var whenHot = true          // 덮은 맥이 뜨거우면 끈다. 아주 뜨거우면 이 값과 상관없이 끈다.
     var openAtLogin = false
 
     var awake: Bool { state == .on || autoOffBroken }
@@ -151,6 +152,7 @@ struct PanelView: View {
                        isOn: !model.motionOff && !model.reduceMotion) { _ in app.toggleMotion() }
                     .disabled(model.reduceMotion)
             }
+            row(colors) { toggle(Text.whenHot, detail: Text.whenHotDetail(model.whenHot), colors, isOn: model.whenHot, set: app.setWhenHot) }
             row(colors) { toggle(Text.openAtLogin, colors, isOn: model.openAtLogin) { _ in app.toggleLogin() } }
             row(colors) { action(Text.uninstall, app.uninstall).disabled(model.busy) }
             row(colors) { action(Text.quit, app.quit) }

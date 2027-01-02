@@ -79,6 +79,7 @@ final class App: NSObject, NSApplicationDelegate {
     }
 
     func openSettings() {
+        readWhenHot()
         model.openAtLogin = SMAppService.mainApp.status == .enabled
         model.page = .settings
     }
@@ -206,6 +207,13 @@ final class App: NSObject, NSApplicationDelegate {
     func setUntilDone(_ wanted: Bool) {
         UserDefaults.standard.set(wanted, forKey: "untilDone")
         if state == .on { change(wanted ? ["until-done"] : ["until-done", "off"]) } else { model.untilDone = wanted }
+    }
+
+    // 채팅용 스킬과 함께 쓰는 값이라 파일에서 읽는다.
+    func readWhenHot() { model.whenHot = !FileManager.default.fileExists(atPath: stateFolder + "hot-ok") }
+    func setWhenHot(_ wanted: Bool) {
+        _ = run(["when-hot", wanted ? "on" : "off"])
+        readWhenHot()    // 바꾸지 못했으면 스위치가 그대로다.
     }
 
     /// 앱을 종료해도 잠자기 방지는 그대로 켜져 있으므로 먼저 묻는다. 로그아웃이나 맥 종료 때는 거치지 않는다.
